@@ -519,10 +519,10 @@ output/workflow_{graph}_{timestamp}/detailed_route_7.5m_draft.geojson
 
 ### Log Files
 ```
-documentation/logs/maritime_workflow_20251028_141053.log
-documentation/logs/maritime_workflow_20251028_141053.log.1  # Rotated backup (if exceeded size)
-documentation/logs/maritime_workflow_20251028_141053.log.2  # Rotated backup
-documentation/logs/maritime_workflow_20251028_141053.log.3  # Rotated backup
+scripts/logs/maritime_workflow_20251028_141053.log
+scripts/logs/maritime_workflow_20251028_141053.log.1  # Rotated backup (if exceeded size)
+scripts/logs/maritime_workflow_20251028_141053.log.2  # Rotated backup
+scripts/logs/maritime_workflow_20251028_141053.log.3  # Rotated backup
 ```
 
 - Timestamped log file with automatic rotation
@@ -752,7 +752,7 @@ Error: database disk image is malformed / database is locked
 
 2. **Check logs:**
    ```bash
-   tail -f documentation/logs/maritime_workflow_*.log
+   tail -f scripts/logs/maritime_workflow_*.log
    ```
 
 3. **Verify GeoPackage setup:**
@@ -891,7 +891,7 @@ GeoPackage files are portable and can be shared:
 
 ```bash
 # Backup entire workflow run (replace with your output directory)
-tar -czf maritime_workflow_backup.tar.gz output/workflow_fine_gpkg_20_20260416_142310/*.gpkg documentation/logs/
+tar -czf maritime_workflow_backup.tar.gz output/workflow_fine_gpkg_20_20260416_142310/*.gpkg scripts/logs/
 
 # Share only weighted graph (most useful file)
 cp output/workflow_fine_gpkg_20_20260416_142310/h3_graph_wt_20.gpkg /path/to/share/

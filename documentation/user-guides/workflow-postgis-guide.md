@@ -427,10 +427,10 @@ output/workflow_{graph}_{timestamp}/detailed_route_7.5m_draft.geojson
 
 ### Log Files
 ```
-documentation/logs/maritime_workflow_20251027_142310.log
-documentation/logs/maritime_workflow_20251027_142310.log.1  # Rotated backup (if exceeded size)
-documentation/logs/maritime_workflow_20251027_142310.log.2  # Rotated backup
-documentation/logs/maritime_workflow_20251027_142310.log.3  # Rotated backup
+scripts/logs/maritime_workflow_20251027_142310.log
+scripts/logs/maritime_workflow_20251027_142310.log.1  # Rotated backup (if exceeded size)
+scripts/logs/maritime_workflow_20251027_142310.log.2  # Rotated backup
+scripts/logs/maritime_workflow_20251027_142310.log.3  # Rotated backup
 ```
 
 - Timestamped log file with automatic rotation
@@ -645,7 +645,7 @@ Warning: H3 graph is not connected. Selecting the largest component.
 
 2. **Check logs:**
    ```bash
-   tail -f documentation/logs/maritime_workflow_*.log
+   tail -f scripts/logs/maritime_workflow_*.log
    ```
 
 3. **Verify PostGIS setup:**

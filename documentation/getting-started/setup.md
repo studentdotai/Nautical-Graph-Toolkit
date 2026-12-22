@@ -77,10 +77,10 @@ mamba activate nautical
 
 **Platform Compatibility:**
 
-- **Linux**: ✅ Tested (AMD64)
-- **macOS ARM (M1/M4)**: ✅ Tested
+- **Linux**: ✅ Tested with v0.1.6 (AMD64)
+- **macOS ARM (M1/M4)**: Tested with earlier versions, not yet with v0.1.6
 - **macOS Intel**: ⏸️ Expected to work (not tested, same as Linux AMD64)
-- **Windows 11**: ✅ Tested
+- **Windows 11**: Tested with earlier versions, not yet with v0.1.6
 
 **Note:** `pysqlite3-binary` package has compatibility issues on macOS ARM and Windows. Conda's `sqlite` package is used instead for consistent cross-platform support.
 

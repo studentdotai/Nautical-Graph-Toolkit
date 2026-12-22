@@ -106,11 +106,11 @@ python scripts/maritime_graph_geopackage_workflow.py $OPTS --output-dir output/r
 
 | System | Install | `pytest` | GeoPackage graph | PostGIS graph |
 | :--- | :-: | :-: | :-: | :-: |
-| Linux (main computer) | [ ] | [ ] | [ ] | [ ] |
-| Windows | [ ] | [ ] | [ ] | optional |
-| macOS | [ ] | [ ] | [ ] | optional |
+| Linux (main computer) | [x] | [x] | [x] | [x] |
 
-Remove the systems you cannot test, and say so in the release notes.
+2026-12-22, `v0.1.6-rc1`: 1,013 unit tests passed. GeoPackage San Francisco to Los Angeles: 371,849 nodes, 1,480,315 edges, 400.29 NM. PostGIS ran the full workflow from San Francisco Arrival to SF Pilot instead: 115,757 nodes, 63.79 NM. The maintainer decided to release with Linux tests only. Windows and macOS are tested with v0.1.6 and v0.1.7 after the next sprint; the release notes say so.
+
+`v0.1.6-rc2` changes only documents: the tested systems and the log folder.
 
 **PostGIS graph on the main computer**, in the clone. Test schemas keep `graph`, `grid` and `routes` untouched. `.env` contains the password: never commit it.
 

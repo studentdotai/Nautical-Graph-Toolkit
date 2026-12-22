@@ -249,7 +249,7 @@ The script will:
 #### 3. Check Results
 ```bash
 # View log file
-tail -f documentation/logs/maritime_workflow_*.log
+tail -f scripts/logs/maritime_workflow_*.log
 
 # List output files
 ls -lh output/
@@ -435,7 +435,7 @@ python scripts/maritime_graph_geopackage_workflow.py --config config/workflow_co
 ls -lh output/workflow_*/
 
 # Copy to USB drive or share
-tar -czf maritime_workflow.tar.gz output/workflow_*/ documentation/logs/
+tar -czf maritime_workflow.tar.gz output/workflow_*/ scripts/logs/
 
 # On another machine, extract and open in QGIS (no server needed!)
 tar -xzf maritime_workflow.tar.gz
@@ -565,7 +565,7 @@ python scripts/maritime_graph_postgis_workflow.py --log-level INFO
 python scripts/maritime_graph_postgis_workflow.py --log-level DEBUG
 
 # View detailed log file (automatically rotates at 50MB/500MB)
-tail -f documentation/logs/maritime_workflow_*.log
+tail -f scripts/logs/maritime_workflow_*.log
 ```
 
 **Log file improvements:**
@@ -667,10 +667,10 @@ Track performance across runs
 
 ### Logs
 ```
-documentation/logs/maritime_workflow_20251027_135805.log
-documentation/logs/maritime_workflow_20251027_135805.log.1  # Backup (rotated)
-documentation/logs/maritime_workflow_20251027_135805.log.2  # Backup
-documentation/logs/maritime_workflow_20251027_135805.log.3  # Backup
+scripts/logs/maritime_workflow_20251027_135805.log
+scripts/logs/maritime_workflow_20251027_135805.log.1  # Backup (rotated)
+scripts/logs/maritime_workflow_20251027_135805.log.2  # Backup
+scripts/logs/maritime_workflow_20251027_135805.log.3  # Backup
 ```
 Detailed operation logs with automatic rotation
 

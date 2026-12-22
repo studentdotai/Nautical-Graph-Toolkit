@@ -24,7 +24,6 @@ Mostly a test and stability release. It adds no new features, but it fixes sever
 - **Dependencies**: SQLAlchemy `>=2.0.42,<2.1` and pandas `>=2.3,<4`. New test tools: `pytest-cov`, `pytest-randomly` and `pytest-xdist`.
 - **The weights workflow closes no database sessions by default.** Before, it closed every active session in the database at each start.
 - **Custom classification CSV**: risk multipliers and buffers must be finite and not negative.
-- **Workflow logs** are saved in `documentation/logs` instead of `docs/logs`.
 
 ### Fixed
 
@@ -41,6 +40,10 @@ Mostly a test and stability release. It adds no new features, but it fixes sever
 ### Known issues
 
 - With `WeightsOpen` on PostGIS, the summary of the dynamic weights counts too many blocked edges and has no `max_penalty` or `edges_directional`. The edge weights are not affected. A fix is planned for v0.1.7.
+
+### Tested on
+
+Linux only: a fresh install, the unit tests, and chart import and routing with GeoPackage and PostGIS. Windows and macOS have not been tested with this version; tests are planned together with v0.1.7.
 
 ---
 
