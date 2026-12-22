@@ -6,9 +6,23 @@ include requirements.in
 include requirements.txt
 
 recursive-include scripts *.py *.md
-recursive-include docs *.md *.yml *.ipynb
+recursive-include documentation *.md *.yml *.ipynb
 recursive-include src/nautical_graph_toolkit/data *.csv *.yml
-recursive-include tests *.py
+
+# Tests ship in the source distribution only, never in the wheel, so that an upgrade of GDAL, Python or a library
+# can be checked from a source download: `pytest tests/core tests/utils`.
+include pytest.ini
+include config/test_config.yml config/workflow_config.yml
+recursive-include tests *.py *.md
+prune tests/core_integ/test_output
+# Real chart data (NOAA, public domain). The charts are named one by one: S-63 charts use the same file extensions,
+# and neither they nor permits may be packaged.
+include tests/data/snapshots/manifest.json
+include tests/data/snapshots/goldengate_enc.gpkg.gz
+include tests/data/snapshots/goldengate_graph_weighted.gpkg.gz
+include tests/data/snapshots/goldengate_routes.geojson
+include tests/data/snapshots/s57/US5OAKFF/US5OAKFF.00[0-2]
+include tests/data/snapshots/s57/US5OAKFG/US5OAKFG.00[0-2]
 
 # Explicitly exclude development tools
 prune .claude

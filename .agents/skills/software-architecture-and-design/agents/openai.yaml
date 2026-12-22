@@ -1,0 +1,6 @@
+interface:
+  display_name: "Software Architecture & Design"
+  short_description: "Deep module boundaries, ADRs, domain glossaries, and OpenAPI contracts"
+  default_prompt: "Use $software-architecture-and-design to design deep module boundaries, author an ADR, or define an API contract for this system."
+policy:
+  allow_implicit_invocation: true

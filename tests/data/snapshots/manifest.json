@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "generated_utc": "2026-11-10T15:12:42+00:00",
+  "generator": "scripts/make_snapshots.py",
+  "attribution": "Derived from NOAA Electronic Navigational Charts (ENC), U.S. Government work in the public domain. Source: https://www.nauticalcharts.noaa.gov/",
+  "bbox_lonlat": {
+    "lon_min": -122.55,
+    "lat_min": 37.8,
+    "lon_max": -122.4,
+    "lat_max": 37.875
+  },
+  "bbox_rationale": "Union of M_COVR coverage of ENC cells US5OAKFF and US5OAKFG (Golden Gate approach and TSS).",
+  "selection_rules": [
+    "edge kept iff both endpoints are nodes inside bbox",
+    "route snapshot = longest contiguous run of route vertices inside bbox, per pass"
+  ],
+  "environment": {
+    "python": "3.11.14",
+    "gdal": "3.10.3",
+    "pyogrio": "0.11.0",
+    "geopandas": "1.1.2",
+    "shapely": "2.1.2",
+    "networkx": "3.6.1"
+  },
+  "sources": {
+    "h3_graph_wt_ship1.gpkg": {
+      "run": "workflow_h3_ship1_20260821_133549",
+      "bytes": 1669451776,
+      "sha256": "3a63474fbf5237e92350a14285e93048e55350bd1e463da398d57a78fadad559"
+    },
+    "debug_pathfinding.gpkg": {
+      "run": "workflow_h3_ship1_20260821_133549",
+      "bytes": 620716032,
+      "sha256": "770a3a55bd0224868ff0a070e10c2f36fe65503a211ccaed6660f8fdc1af8fc3"
+    }
+  },
+  "graph": {
+    "file": "goldengate_graph_weighted.gpkg.gz",
+    "layers": {
+      "nodes": 9680,
+      "edges": 57516
+    },
+    "edge_columns": [
+      "id",
+      "source_id",
+      "target_id",
+      "source_str",
+      "target_str",
+      "source_x",
+      "source_y",
+      "target_x",
+      "target_y",
+      "weight",
+      "h3_edge",
+      "base_weight",
+      "adjusted_weight",
+      "blocking_factor",
+      "penalty_factor",
+      "bonus_factor",
+      "ukc_meters",
+      "ft_orient",
+      "ft_trafic",
+      "ft_ver_clearance",
+      "ft_hor_clearance",
+      "ft_depth",
+      "ft_sounding_point",
+      "ft_sounding",
+      "wt_static_blocking",
+      "wt_static_penalty",
+      "wt_static_bonus",
+      "wt_static_sources",
+      "ft_buffer_zone_dist",
+      "wt_zone_penalty",
+      "dir_edge_fwd",
+      "dir_diff",
+      "ft_orient_rev",
+      "wt_dir",
+      "dir_band",
+      "dir_band_name",
+      "wt_dynamic_ukc_band",
+      "wt_dynamic_blocking",
+      "wt_dynamic_penalty",
+      "wt_dynamic_bonus",
+      "wt_dynamic_sources",
+      "geometry"
+    ],
+    "uncompressed_bytes": 31612928,
+    "isolated_nodes": 2,
+    "strongly_connected_components": 1,
+    "sha256": "8664b3d80177809cb45faa4dd0ee2e9b68fd5d84ffeb4fa4e2004dfb0ca34514",
+    "bytes": 8103910
+  },
+  "routes": {
+    "file": "goldengate_routes.geojson",
+    "routes": {
+      "pass1": {
+        "vertices": 186,
+        "first_idx": 8,
+        "last_idx": 193
+      },
+      "pass2": {
+        "vertices": 206,
+        "first_idx": 8,
+        "last_idx": 213
+      },
+      "pass3": {
+        "vertices": 19,
+        "first_idx": 3,
+        "last_idx": 21
+      }
+    },
+    "sha256": "e7b470dbb3998816882e96366a152af21381c727151860f12a3509b2409394a3",
+    "bytes": 28141
+  },
+  "enc": {
+    "file": "goldengate_enc.gpkg.gz",
+    "cells": [
+      "US5OAKFF",
+      "US5OAKFG"
+    ],
+    "source_files": {
+      "US5OAKFF/US5OAKFF.000": {
+        "bytes": 426250,
+        "sha256": "0b21a1ae308395ce2777b1194711200cb4f45f9be19f3a05ad29a5bf6dafb80c"
+      },
+      "US5OAKFF/US5OAKFF.001": {
+        "bytes": 3009,
+        "sha256": "731fd79201376481b4c8855c012d1eab297e93e756274959302a019ba01099c1"
+      },
+      "US5OAKFF/US5OAKFF.002": {
+        "bytes": 2447,
+        "sha256": "40516c4e84704446251a77cbf15e3d260fecb355d3bfaf58b339e12830c4925c"
+      },
+      "US5OAKFG/US5OAKFG.000": {
+        "bytes": 808122,
+        "sha256": "b006285a3327d110ddd905bf15b8d8da1a04777390b9fcc58092a18ab14199a3"
+      },
+      "US5OAKFG/US5OAKFG.001": {
+        "bytes": 3009,
+        "sha256": "86e628ba8a773726380cdbfa5414cc254d8ade8914d05bf533f23a79e47d9d72"
+      },
+      "US5OAKFG/US5OAKFG.002": {
+        "bytes": 2191,
+        "sha256": "22156b4f81f9c55b77a5f1409ab8234bedb81cae9e3c890509d2f85b1cce2035"
+      }
+    },
+    "layer_feature_counts": {
+      "achare": 7,
+      "bcnlat": 22,
+      "bcnspp": 12,
+      "berths": 7,
+      "boylat": 10,
+      "boysaw": 1,
+      "boyspp": 10,
+      "bridge": 3,
+      "buaare": 10,
+      "buisgl": 203,
+      "c_aggr": 2,
+      "c_asso": 1,
+      "cblare": 11,
+      "cblohd": 1,
+      "cblsub": 4,
+      "cgusta": 1,
+      "coalne": 79,
+      "connectednode": 0,
+      "ctnare": 9,
+      "daymar": 21,
+      "depare": 253,
+      "depcnt": 247,
+      "dmpgrd": 1,
+      "dsid": 2,
+      "dwrtpt": 1,
+      "edge": 0,
+      "face": 0,
+      "feryrt": 4,
+      "fogsig": 9,
+      "hulkes": 1,
+      "isolatednode": 0,
+      "lakare": 5,
+      "lights": 55,
+      "lndare": 112,
+      "lndelv": 6,
+      "lndmrk": 18,
+      "lndrgn": 30,
+      "m_covr": 2,
+      "m_npub": 2,
+      "m_nsys": 2,
+      "m_qual": 44,
+      "magvar": 2,
+      "morfac": 26,
+      "obstrn": 100,
+      "pilpnt": 38,
+      "pipsol": 6,
+      "ponton": 176,
+      "prcare": 4,
+      "pylons": 1,
+      "rcrtcl": 1,
+      "resare": 27,
+      "rivers": 29,
+      "rtpbcn": 2,
+      "sbdare": 69,
+      "seaare": 34,
+      "siltnk": 1,
+      "slcons": 513,
+      "slotop": 28,
+      "sndwav": 3,
+      "soundg": 1207,
+      "tesare": 1,
+      "topmar": 1,
+      "tselne": 1,
+      "tsezne": 2,
+      "tssbnd": 4,
+      "tsslpt": 6,
+      "uwtroc": 141,
+      "wattur": 4,
+      "wrecks": 15
+    },
+    "uncompressed_bytes": 5173248,
+    "sha256": "e2b9a421e60c03bfd058352ab9d4f0a049d6aebda74083d463bbd60051749b06",
+    "bytes": 1840371
+  },
+  "raw_s57": {
+    "dir": "s57",
+    "files": {
+      "US5OAKFF/US5OAKFF.000": {
+        "bytes": 426250,
+        "sha256": "0b21a1ae308395ce2777b1194711200cb4f45f9be19f3a05ad29a5bf6dafb80c"
+      },
+      "US5OAKFF/US5OAKFF.001": {
+        "bytes": 3009,
+        "sha256": "731fd79201376481b4c8855c012d1eab297e93e756274959302a019ba01099c1"
+      },
+      "US5OAKFF/US5OAKFF.002": {
+        "bytes": 2447,
+        "sha256": "40516c4e84704446251a77cbf15e3d260fecb355d3bfaf58b339e12830c4925c"
+      },
+      "US5OAKFG/US5OAKFG.000": {
+        "bytes": 808122,
+        "sha256": "b006285a3327d110ddd905bf15b8d8da1a04777390b9fcc58092a18ab14199a3"
+      },
+      "US5OAKFG/US5OAKFG.001": {
+        "bytes": 3009,
+        "sha256": "86e628ba8a773726380cdbfa5414cc254d8ade8914d05bf533f23a79e47d9d72"
+      },
+      "US5OAKFG/US5OAKFG.002": {
+        "bytes": 2191,
+        "sha256": "22156b4f81f9c55b77a5f1409ab8234bedb81cae9e3c890509d2f85b1cce2035"
+      }
+    }
+  }
+}

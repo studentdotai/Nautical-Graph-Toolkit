@@ -6,21 +6,17 @@ import pandas as pd
 import geopandas as gpd
 import pytest
 from shapely.geometry import LineString
-from unittest.mock import MagicMock, patch
 
 
 @pytest.fixture
-def base_graph():
+def base_graph(mocker):
     """Create a BaseGraph instance with a mocked factory."""
-    with patch(
-        'nautical_graph_toolkit.core.graph.ENCDataFactory', autospec=True,
-    ):
-        from nautical_graph_toolkit.core.graph import BaseGraph
+    mocker.patch('nautical_graph_toolkit.core.graph.ENCDataFactory', autospec=True)
+    from nautical_graph_toolkit.core.graph import BaseGraph
 
-        factory = MagicMock()
-        factory.manager.connect.return_value = None
-        bg = BaseGraph(factory)
-        return bg
+    factory = mocker.MagicMock(name="factory")
+    factory.manager.connect.return_value = None
+    return BaseGraph(factory)
 
 
 @pytest.fixture
@@ -450,7 +446,7 @@ class TestBackendParityFixes:
     # ── Issue 3: SQL mode removes extra layers from directed output ────────────
 
     def test_sql_mode_only_allowed_layers(
-        self, base_graph, sample_edges, tmp_path
+        self, base_graph, sample_edges, tmp_path, spatialite_available
     ):
         """SQL-mode directed GPKG must contain only edges/nodes/land_grid layers."""
         import sqlite3
@@ -473,10 +469,7 @@ class TestBackendParityFixes:
         )
         extra_gdf.to_file(source_path, layer='navigable_area', driver='GPKG', mode='a')
 
-        try:
-            base_graph.convert_to_directed_gpkg(source_path, target_path, mode='sql')
-        except RuntimeError:
-            pytest.skip("SpatiaLite extension not available")
+        base_graph.convert_to_directed_gpkg(source_path, target_path, mode='sql')
 
         conn = sqlite3.connect(target_path)
         cursor = conn.cursor()

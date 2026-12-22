@@ -40,7 +40,7 @@ venv/
 site/
 
 # Output directories from your scripts
-docs/notebooks/output/
+documentation/notebooks/output/
 output/
 
 # WSL2/Windows metadata files
@@ -60,7 +60,7 @@ data/*
 /pyvenv.cfg
 
 # Test outputs and artifacts
-tests/core__real_data/test_output/
+tests/core_integ/test_output/
 *.gpkg
 *.sqlite
 test_output/
@@ -92,10 +92,50 @@ dev/todo/PRIORITIES.md
 dev_backup_*/
 
 # Exception: Keep templates and rules tracked (shared project standards)
-!dev/templates/
 !dev/rules/
+!dev/rules-local/
 !dev/*.md
 .ai/
 
 # IDE-generated Dockerfile (project uses compose files only)
 Dockerfile
+
+# ============================================
+# Agent Onboarding & Memory State
+# ============================================
+# Personal developer profile, local Honcho outbox watermark & MCP credentials
+.memsearch/USER.md
+.memsearch/.maintenance-state.json
+.memsearch/.honcho-sync-state.json
+.memsearch/.index-state.json
+.memsearch/.index.pid
+mcp_honcho_config.json
+.claude/dev.local.md
+
+# Local derived vector DB files (rebuildable via `memsearch index`)
+*.db
+.memsearch/milvus.db*
+volumes/
+
+# Timestamped onboarding backups
+onboarding_backup_*/
+
+# Keep shared project rules, living specs, and canonical memory tracked
+!CLAUDE.md
+!AGENTS.md
+!MEMORY.md
+!dev/rules/
+!dev/rules-local/
+!scrumban-docs/
+
+# Notebook sandbox (/vn:nb-* commands)
+documentation/notebooks/dev/
+
+# Script run logs
+scripts/logs/
+
+# MemSearch session logs: local only
+.memsearch/memory/20*.md
+
+# Private comparison notes (overrides !dev/*.md above)
+dev/*_COMPARISON.md

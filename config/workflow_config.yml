@@ -305,7 +305,7 @@ output:
   # Format: {base_dir}/workflow_{graph_name}_{YYYYMMDD_HHMMSS}/
   # Example: output/workflow_h3_graph_20260106_112059/
   base_dir: "output"      # Root for workflow output folders (default: PROJECT_ROOT/output/)
-  log_dir: "docs/logs"    # Where workflow logs and debug files are saved
+  log_dir: "documentation/logs"    # Where workflow logs and debug files are saved
 
   # Performance benchmark CSV export (optional)
   benchmarks:

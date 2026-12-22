@@ -1,0 +1,6 @@
+interface:
+  display_name: "Web AppSec: Django & Angular"
+  short_description: "Harden Django/DRF APIs and Angular/Bootstrap 5 apps against OWASP Top 10 and ASVS flaws"
+  default_prompt: "Use $web-appsec-django-angular to audit and harden this Django backend or Angular frontend against OWASP Top 10, BOLA/IDOR, XSS/CSP, and authentication vulnerabilities."
+policy:
+  allow_implicit_invocation: true

@@ -4,7 +4,7 @@ from typing import Union, List, Dict
 
 import geopandas as gpd
 import pandas as pd
-from shapely.geometry import box, MultiPolygon, mapping
+from shapely.geometry import box, MultiPolygon, Point, mapping
 from shapely.geometry.base import BaseGeometry
 
 
@@ -91,7 +91,7 @@ class Miscellaneous:
         df = gdf.copy()
         if 'geometry' in df.columns and not df.geometry.empty:
             # Ensure all geometries are points before accessing .x and .y
-            if all(isinstance(geom, gpd.points.Point) for geom in df.geometry):
+            if all(isinstance(geom, Point) for geom in df.geometry):
                 df['longitude'] = df.geometry.x
                 df['latitude'] = df.geometry.y
         df = df.drop(columns=['geometry'], errors='ignore')

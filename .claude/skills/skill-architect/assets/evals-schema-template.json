@@ -1,0 +1,49 @@
+{
+  "skill_name": "skill-architect",
+  "version": "1.0.0",
+  "description": "Evaluation suite comparing baseline (without_skill) vs. skilled (with_skill) subagent execution.",
+  "activation_cases": [
+    {
+      "case_id": "act-01-direct-positive",
+      "prompt": "Create a new SKILL.md with Three-Level Progressive Disclosure, router YAML frontmatter, and RED-GREEN-REFACTOR subagent pressure tests.",
+      "expected_primary_skill": "skill-architect",
+      "rejected_skills": [
+        "software-architecture-and-design"
+      ]
+    },
+    {
+      "case_id": "act-02-sibling-negative",
+      "prompt": "Design deep module boundaries, an Architecture Decision Record (ADR), GLOSSARY.md, and an OpenAPI 3.1 contract for our billing microservice.",
+      "expected_primary_skill": "software-architecture-and-design",
+      "rejected_skills": [
+        "skill-architect"
+      ]
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "core-workflow-baseline-delta",
+      "prompt": "Realistic end-to-end task prompt testing whether the skill changes key architectural or implementation decisions over the unskilled baseline model.",
+      "files": [],
+      "pressures": [
+        "time_deadline",
+        "sunk_cost",
+        "pragmatic_shortcut"
+      ],
+      "expected_output": "Clear description of the target artifact, decision choices, and verification steps.",
+      "assertions": [
+        {
+          "id": "assert-01",
+          "text": "Output applies the canonical pattern taught by the skill instead of the baseline default",
+          "type": "deterministic_or_graded"
+        },
+        {
+          "id": "assert-02",
+          "text": "Agent executes the required verification check before claiming completion",
+          "type": "deterministic_or_graded"
+        }
+      ]
+    }
+  ]
+}

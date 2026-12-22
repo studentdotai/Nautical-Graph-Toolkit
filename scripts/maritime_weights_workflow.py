@@ -20,10 +20,10 @@ RELATED SCRIPTS:
     Universal configuration shared by all backends: config/workflow_config.yml
 
 DOCUMENTATION:
-    Backend-specific guides: docs/user-guides/workflow-postgis-guide.md
-                             docs/user-guides/workflow-geopackage-guide.md
-    Quick start guide: docs/getting-started/workflow-quickstart.md
-    Weights workflow example: docs/user-guides/weights-workflow-example.md
+    Backend-specific guides: documentation/user-guides/workflow-postgis-guide.md
+                             documentation/user-guides/workflow-geopackage-guide.md
+    Quick start guide: documentation/getting-started/workflow-quickstart.md
+    Weights workflow example: documentation/user-guides/weights-workflow-example.md
 
 CONFIGURATION FILES:
     Database credentials: .env (DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT)
@@ -58,6 +58,9 @@ Examples:
     # Enable buffer zones and save zone geometries as separate tables
     python scripts/maritime_weights_workflow.py --backend postgis --enable-buffer-zones --save-buffer-zones
 
+    # Close sessions that hold locks on this graph's tables (default: name them and stop)
+    python scripts/maritime_weights_workflow.py --backend postgis --close-blocking-sessions
+
     # Dry run (validate config only)
     python scripts/maritime_weights_workflow.py --backend postgis --dry-run
 
@@ -72,7 +75,7 @@ import logging
 import time
 from pathlib import Path
 from datetime import datetime
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Optional
 from logging.handlers import RotatingFileHandler
 from dotenv import load_dotenv
 
@@ -94,6 +97,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 import geopandas as gpd
+from sqlalchemy import bindparam, text
 
 from nautical_graph_toolkit.core.graph import (
     H3Graph, GraphUtils, GraphConfigManager
@@ -103,6 +107,29 @@ from nautical_graph_toolkit.core.s57_data import ENCDataFactory
 from nautical_graph_toolkit.core.pathfinding_lite import Route, Astar, AstarImproved, AstarMaritime, AstarMaritimeSmooth
 from nautical_graph_toolkit.utils.port_utils import PortData
 from nautical_graph_toolkit.utils.logging_utils import ICONS, SafeStreamHandler
+
+# How long to wait for a closed session to release its locks.
+CLOSE_TIMEOUT_S = 10
+
+# Sessions in the way of this graph. Written tables: any lock, held or waited for. Read tables:
+# only ACCESS EXCLUSIVE. Background processes such as autovacuum have no user and are left out.
+# The query text is not read, because it can contain data or passwords.
+_BLOCKING_SESSIONS_SQL = text("""
+    SELECT DISTINCT a.pid, a.usename, a.application_name, a.state,
+           c.relname AS table_name, l.mode
+    FROM pg_locks l
+    JOIN pg_class c ON c.oid = l.relation
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_stat_activity a ON a.pid = l.pid
+    WHERE l.locktype = 'relation'
+      AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+      AND n.nspname IN :schemas
+      AND (c.relname IN :written
+           OR (c.relname IN :read AND l.mode = 'AccessExclusiveLock'))
+      AND a.usesysid IS NOT NULL
+      AND a.pid <> pg_backend_pid()
+    ORDER BY a.pid, table_name, l.mode
+""").bindparams(*(bindparam(name, expanding=True) for name in ('schemas', 'written', 'read')))
 
 
 class WorkflowLogger:
@@ -308,7 +335,8 @@ class MaritimeWeightsWorkflow:
         dry_run: bool = False,
         skip_pathfinding: bool = False,
         skip_export: bool = False,
-        astar_impl: type = None
+        astar_impl: type = None,
+        close_blocking_sessions: bool = False
     ):
         # Setup logging
         if log_dir is None:
@@ -327,6 +355,7 @@ class MaritimeWeightsWorkflow:
         self.dry_run = dry_run
         self.skip_pathfinding = skip_pathfinding
         self.skip_export = skip_export
+        self.close_blocking_sessions = close_blocking_sessions
         self.astar_impl = astar_impl if astar_impl is not None else AstarMaritime
         self.logger(f"A* implementation: {self.astar_impl.__name__}")
 
@@ -404,14 +433,8 @@ class MaritimeWeightsWorkflow:
             enc_schema = self.config.get('database.enc_schema', 'enc_west')
             self.factory = ENCDataFactory(source=db_params, schema=enc_schema)
 
-            # Terminate stale backends for clean state
-            self.factory.manager.connector.terminate_all_backends()
-
-            # Database health check
-            health = self.factory.manager.connector.check_database_health('graph', '%edges')
             self.logger(f"Database: {db_params['dbname']} @ {db_params['host']}:{db_params['port']}")
             self.logger(f"ENC schema: {enc_schema}")
-            self.logger(f"Database health: {health.get('summary', 'OK')}")
 
             # Output directory: caller-supplied takes precedence over config
             if output_dir is not None:
@@ -560,6 +583,91 @@ class MaritimeWeightsWorkflow:
         except Exception as e:
             self.logger_error(f"Configuration validation failed: {e}")
             return False
+
+    # ========================================================================
+    # Other Database Sessions (PostGIS)
+    # ========================================================================
+
+    def _find_blocking_sessions(self) -> List[Dict[str, Any]]:
+        """List the locks of other sessions that are in the way of this graph's tables.
+
+        Some steps of the library convert names to lowercase and others use them as typed,
+        so both spellings are checked.
+        """
+        def spellings(*names):
+            return sorted({spelling for name in names for spelling in (name, name.lower())})
+
+        params = {
+            'schemas': spellings(self.config.get('database.graph_schema', 'graph')),
+            'written': spellings(f"{self.target_graph}_nodes", f"{self.target_graph}_edges"),
+            'read': spellings(f"{self.source_graph}_nodes", f"{self.source_graph}_edges"),
+        }
+        with self.factory.manager.engine.connect() as conn:
+            rows = conn.execute(_BLOCKING_SESSIONS_SQL, params)
+            return [dict(row) for row in rows.mappings()]
+
+    def _close_session(self, pid: int):
+        """Close one database session. Raises if the database refuses."""
+        with self.factory.manager.engine.connect() as conn:
+            conn.execute(text("SELECT pg_terminate_backend(:pid)"), {'pid': pid})
+
+    @staticmethod
+    def _describe_sessions(locks: List[Dict[str, Any]]) -> str:
+        """One line per lock, without the text of the query."""
+        return "\n".join(
+            f"  session {lock['pid']}: user {lock['usename']}, "
+            f"application {lock['application_name'] or 'unknown'}, state {lock['state'] or 'unknown'}, "
+            f"{lock['mode']} on {lock['table_name']}"
+            for lock in locks
+        )
+
+    def _check_database(self) -> bool:
+        """Make sure that no other session blocks the graph tables, then check the database health.
+
+        The order matters: the health check needs a lock on every table it measures, so it would
+        wait for a session that holds one exclusively. For the same reason it measures only the
+        edges of the target graph; another run may be working on other graphs in the schema.
+        """
+        locks = self._find_blocking_sessions()
+
+        if locks and self.dry_run:
+            self.logger_warning(
+                f"Other sessions block the graph tables:\n{self._describe_sessions(locks)}\n"
+                "Dry run: no session closed, health check skipped"
+            )
+            return True
+
+        if locks and not self.close_blocking_sessions:
+            self.logger_error(
+                f"Other sessions block the graph tables:\n{self._describe_sessions(locks)}\n"
+                "Finish that work first, or use --close-blocking-sessions to close these sessions"
+            )
+            return False
+
+        if locks:
+            self.logger_warning(f"Closing sessions that block the graph tables:\n{self._describe_sessions(locks)}")
+            for pid in sorted({lock['pid'] for lock in locks}):
+                try:
+                    self._close_session(pid)
+                except Exception as e:
+                    self.logger_error(f"Session {pid} could not be closed: {e}")
+                    return False
+
+            deadline = time.monotonic() + CLOSE_TIMEOUT_S
+            while locks := self._find_blocking_sessions():
+                if time.monotonic() >= deadline:
+                    self.logger_error(
+                        f"Sessions still block the graph tables:\n{self._describe_sessions(locks)}"
+                    )
+                    return False
+                time.sleep(0.5)
+
+        # The weights are written to the lowercase names.
+        schema = self.config.get('database.graph_schema', 'graph').lower()
+        pattern = f"{self.target_graph}_edges".lower().replace('_', r'\_')  # "_" is a wildcard in LIKE
+        health = self.factory.manager.connector.check_database_health(schema, pattern)
+        self.logger(f"Database health ({schema}): {health.get('summary', 'OK')}")
+        return True
 
     def _discover_encs(self) -> bool:
         """Discover relevant ENC charts by computing graph boundary."""
@@ -949,6 +1057,12 @@ class MaritimeWeightsWorkflow:
             if not self._validate_configuration():
                 return False
 
+            if self.backend == "postgis":
+                if not self._check_database():
+                    return False
+            elif self.close_blocking_sessions:
+                self.logger_warning("--close-blocking-sessions has no effect with GeoPackage")
+
             if self.dry_run:
                 self.logger(f"{ICONS['OK']} Dry run mode — configuration validated, exiting")
                 return True
@@ -1205,6 +1319,14 @@ Examples:
         help='Static weight usage bands as comma-separated values (e.g., "3,4,5")'
     )
 
+    # Database
+    parser.add_argument(
+        '--close-blocking-sessions',
+        action='store_true',
+        help="Close other database sessions that block this graph's tables (PostGIS only; "
+             "default: name them and stop)"
+    )
+
     # Standard
     parser.add_argument(
         '--log-level',
@@ -1271,7 +1393,8 @@ Examples:
         dry_run=args.dry_run,
         skip_pathfinding=args.skip_pathfinding,
         skip_export=args.skip_export,
-        astar_impl=astar_impl
+        astar_impl=astar_impl,
+        close_blocking_sessions=args.close_blocking_sessions
     )
 
     # Apply CLI overrides to config

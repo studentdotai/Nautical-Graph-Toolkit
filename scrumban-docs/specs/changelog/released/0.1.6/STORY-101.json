@@ -1,0 +1,38 @@
+{
+  "story_id": "STORY-101",
+  "title": "Create graphs on a fresh install",
+  "sprint_id": "SPRINT-01",
+  "parent_prd": "PRD-2026-001",
+  "class_of_service": "standard",
+  "complexity": "medium",
+  "surfaces": [
+    "backend",
+    "infra"
+  ],
+  "capabilities": [
+    "runtime-environment"
+  ],
+  "why": "`requirements.txt` pins SQLAlchemy 2.0.41, while `environment.yml` allows any pandas from 2.3 and currently installs 3.1.2, which needs SQLAlchemy 2.0.42 or later. With the older version, pandas treats the engine as a raw connection and graph creation stops with `'Engine' object has no attribute 'cursor'`. The two layers are installed separately and the pip layer uses `--no-deps`, so nothing reports the mismatch.",
+  "what_changes": [
+    "**ADDED**: unit tests for reading through a SQLAlchemy engine and for pandas' declared minimum versions.",
+    "**MODIFIED**:",
+    "SQLAlchemy `>=2.0.42,<2.1` (a trial compile gives 2.0.59 and changes no other pin); pandas `>=2.3,<4`.",
+    "`EdgeCleaner` can be created. Today it always fails with `NameError`, because `PerformanceTracker` does not exist.",
+    "`calculate_directional_weights_sql` reports a missing geometry column with its intended message instead of `NameError`.",
+    "Six missing imports used only in type hints are added; behaviour does not change.",
+    "`test_simplify_appears_in_sql` expects the current default tolerance, 0.0001, instead of 0.0005."
+  ],
+  "requirements": {
+    "runtime-environment": {
+      "added": [
+        "Create graphs on a fresh install",
+        "Detect incompatible library versions",
+        "Report failures without undefined names"
+      ]
+    }
+  },
+  "lessons": [],
+  "git_branch": "story/STORY-101",
+  "archive_folder": "2026-12-18-STORY-101",
+  "archived_at": "2026-12-18T21:22:44Z"
+}

@@ -1,0 +1,32 @@
+{
+  "story_id": "STORY-107",
+  "title": "Classify every chart layer correctly",
+  "sprint_id": "SPRINT-01",
+  "parent_prd": "PRD-2026-001",
+  "class_of_service": "standard",
+  "complexity": "medium",
+  "surfaces": [
+    "data",
+    "routing"
+  ],
+  "capabilities": [
+    "layer-classification"
+  ],
+  "why": "All three backends look a layer up by its upper-case name (`weights.py:5264`, `:6416`, `:7460` and `:9089`). 23 entries in `s57_classification.py` have lower-case names, so the lookup returns nothing and the layer is skipped.",
+  "what_changes": [
+    "**ADDED**: none",
+    "**MODIFIED**: every default layer class is found by its upper-case name; `gdf_to_df()` works on tables with geometry; learned multipliers for the 23 layers are accepted instead of skipped with a warning; a custom CSV must give finite, non-negative risk multipliers and buffers"
+  ],
+  "requirements": {
+    "layer-classification": {
+      "added": [
+        "Find every default layer class",
+        "Convert a layer to a plain table"
+      ]
+    }
+  },
+  "lessons": [],
+  "git_branch": "story/STORY-107",
+  "archive_folder": "2026-12-20-STORY-107",
+  "archived_at": "2026-12-20T21:27:06Z"
+}

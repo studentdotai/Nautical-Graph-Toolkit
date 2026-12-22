@@ -1,0 +1,31 @@
+{
+  "story_id": "STORY-105",
+  "title": "Respect one-way edges when searching for a route",
+  "sprint_id": "SPRINT-01",
+  "parent_prd": "PRD-2026-001",
+  "class_of_service": "standard",
+  "complexity": "medium",
+  "surfaces": [
+    "routing",
+    "tests"
+  ],
+  "capabilities": [
+    "route-search"
+  ],
+  "why": "A maritime route is searched in two passes. Pass 1 finds a rough path on the whole graph. Pass 2 finds the cheapest route inside a corridor around that path. If Pass 2 finds nothing, the Pass 1 path is returned.",
+  "what_changes": [
+    "**ADDED**: none",
+    "**MODIFIED**: the first pass of `AstarMaritime` and `AstarMaritimeSmooth` follows edge direction and uses the weight of the direction travelled. If no permitted path exists, no route is returned instead of one against a one-way edge. Routes on directed graphs can change where the old corridor was in the wrong place"
+  ],
+  "requirements": {
+    "route-search": {
+      "added": [
+        "Respect one-way edges when searching for a route"
+      ]
+    }
+  },
+  "lessons": [],
+  "git_branch": "story/STORY-105",
+  "archive_folder": "2026-12-21-STORY-105",
+  "archived_at": "2026-12-21T11:56:21Z"
+}

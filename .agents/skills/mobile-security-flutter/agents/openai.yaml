@@ -1,0 +1,6 @@
+interface:
+  display_name: "Mobile Security: Flutter"
+  short_description: "Harden Flutter & Dart apps against OWASP MASVS v2: secure storage, TLS pinning, and manifests"
+  default_prompt: "Use $mobile-security-flutter to audit and harden this Flutter mobile application against OWASP MASVS v2 security requirements."
+policy:
+  allow_implicit_invocation: true

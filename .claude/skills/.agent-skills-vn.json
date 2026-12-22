@@ -1,0 +1,134 @@
+{
+  "preexisting": {
+    "backend-optimization": {
+      "first_seen": "2026-12-17",
+      "hash": "db5c51d8356e6c15776e4c093ed8d2da10b0c7d929cf7683aa4ac406ade63d15",
+      "name": "backend-optimization"
+    },
+    "context7-usage": {
+      "first_seen": "2026-12-17",
+      "hash": "0f4df394ed952ec2ada9e4034d77bf015807d064eb8f649ab0f6c4e22461ee9b",
+      "name": "context7-usage"
+    },
+    "dev-env-setup": {
+      "first_seen": "2026-12-17",
+      "hash": "d8e81753876a9311fe2251c6871f7afe9e278631a4786098cf3340ffc096a439",
+      "name": "dev-env-setup"
+    },
+    "environment-setup": {
+      "first_seen": "2026-12-17",
+      "hash": "e072511713c7743a548d69fcc632502f159a2926889cd02dfd94e5d2a2d55a37",
+      "name": "environment-setup"
+    },
+    "gdal-s57-setup": {
+      "first_seen": "2026-12-17",
+      "hash": "0812d37ad8a95af03fc930fb00950e9868eb1a14a1a10812b514ed58017f3581",
+      "name": "gdal-s57-setup"
+    },
+    "graph-routing": {
+      "first_seen": "2026-12-17",
+      "hash": "976da7147df7acf7998ba195fc86e64c1a5e2de444fa8567bd148b42ff9234bc",
+      "name": "graph-routing"
+    },
+    "integration-tests": {
+      "first_seen": "2026-12-17",
+      "hash": "1c1c9e5dac62b95ffca4988a45ae7030d11e3306e1499c64b30c6f209aea893e",
+      "name": "integration-tests"
+    },
+    "mock-gdal": {
+      "first_seen": "2026-12-17",
+      "hash": "32240a5962ae6b978069dd526729c4f6857d369be76b25e24bb638facdff27af",
+      "name": "mock-gdal"
+    },
+    "postgis-setup": {
+      "first_seen": "2026-12-17",
+      "hash": "27275fc99f1f8df0d8367b99aac7f47ae7191117b7f4176c3c1597ce305061a0",
+      "name": "postgis-setup"
+    },
+    "s57-import": {
+      "first_seen": "2026-12-17",
+      "hash": "d65503969b49a5488322a53ca35f91a0c9d32105445a1af2f290ce0dbc334224",
+      "name": "s57-import"
+    }
+  },
+  "skills": {
+    "backlog-and-user-stories": {
+      "category": "agile-scrum-kanban",
+      "hash": "29b2d7f34d7031e1c2fbe53cf813eb14a770afe31679717ae4d3c94b8c00753e"
+    },
+    "code-review-and-delivery": {
+      "category": "software-engineering",
+      "hash": "ba44652edad24a384712df3be64f34e83f2a79b9d88a4fd891a6b617a76240ed"
+    },
+    "devsecops-and-code-auditing": {
+      "category": "cybersecurity",
+      "hash": "46a60814d7432344c8c8cca5072da38f85059c20fcea0ddc77ed7a4e416ee8c7"
+    },
+    "kanban-and-scrumban-flow": {
+      "category": "agile-scrum-kanban",
+      "hash": "1bdfbdb5ba080c174ea3cf4a6b8b03f79c6c707fbbcc13be1f8f4309f28f1b54"
+    },
+    "llm-rag-security": {
+      "category": "cybersecurity",
+      "hash": "baeb955c84cc4a51543a28a447e88a7f18b8bd4b4bd56e910c48d6c7e05af1ee"
+    },
+    "memory-systems-advisor": {
+      "category": "agent-engineering",
+      "hash": "ade24069ecf53b4e9723275745e923de9e48c3c1a7b4479c183fc65159e56eac"
+    },
+    "mobile-security-flutter": {
+      "category": "cybersecurity",
+      "hash": "153e3dbf6d45cdada9c62d3df1f961b4c594ff1fcea5e78fe94e8ef41ea409f8"
+    },
+    "notebook-convert": {
+      "category": "software-engineering",
+      "hash": "ba62aa90a307d42c5ad14a57b6be1568efdca7f7a368dd1e4576323f8120c055"
+    },
+    "onboarding": {
+      "category": "agent-engineering",
+      "hash": "de405904f3c89092511bd0a6d3ce40828dab346af43809aa383df8f066251834"
+    },
+    "product-discovery-and-prd": {
+      "category": "agile-scrum-kanban",
+      "hash": "e5bdea1c9643550ea877baa176ab4f5f98a81e1a41c98d697bf78ff163aefbdb"
+    },
+    "scrum-sprint-lifecycle": {
+      "category": "agile-scrum-kanban",
+      "hash": "8fa4f6b40f1062574b1e115293d2826b5a053941dc5b031ef19e124f57859b50"
+    },
+    "secure-coding-python": {
+      "category": "cybersecurity",
+      "hash": "9f2aaee1b401a416a46919c1cbcf56ff7edf126b9ddfd9e51b3e9660830301c8"
+    },
+    "security-threat-modeling": {
+      "category": "cybersecurity",
+      "hash": "713c141f897e96c034693db881f4012ddb540873ae4df040ce1c953cb3323f7d"
+    },
+    "skill-architect": {
+      "category": "agent-engineering",
+      "hash": "4121ff3eb87369ef324deb41b02d1571a0dd0c931febdb5bec39124cf35668ae"
+    },
+    "skill-scanner": {
+      "category": "agent-engineering",
+      "hash": "c6b7ff6af997e1d7ae711294d613e17832b05aaac5bbc45aac0ddae98d757ed6"
+    },
+    "software-architecture-and-design": {
+      "category": "software-engineering",
+      "hash": "328a872488cac2028c79b8891fa780bc734c16538e045c22d9ec860b1234a464"
+    },
+    "systematic-debugging-and-rca": {
+      "category": "software-engineering",
+      "hash": "4d8bdcec01d306609603281c21c935056d5768efcb77b01fefa5706a60754975"
+    },
+    "tdd-and-test-engineering": {
+      "category": "software-engineering",
+      "hash": "1c326aa4cbe89a8562cf94e03e574e4ac483c724b5c3cc3ef4388e3640cba4e8"
+    },
+    "web-appsec-django-angular": {
+      "category": "cybersecurity",
+      "hash": "1aed80fbed84d4a6803b5c64803a415f40119934d910928a56078742fd4bdbed"
+    }
+  },
+  "source_repo": "/home/vikont/PycharmProjects/Agent-Skills-VN",
+  "source_revision": "467ad33"
+}

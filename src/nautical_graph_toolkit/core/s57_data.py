@@ -102,6 +102,24 @@ logger = logging.getLogger(__name__)
 
 
 
+def _enc_filter_values(layer_name: str, enc_names: List[str]) -> List[str]:
+    """Return the chart names to look for in a layer.
+
+    Layers are stamped with the clean name (``US5CA43M``). Only ``dsid`` keeps the original name
+    from the chart (``US5CA43M.000``), so both forms are accepted there.
+    """
+    if layer_name.lower() != 'dsid':
+        return list(enc_names)
+    clean = [name[:-4] if name.upper().endswith('.000') else name for name in enc_names]
+    return [value for name in clean for value in (name, f'{name}.000')]
+
+
+def _quoted_enc_list(layer_name: str, enc_names: List[str]) -> str:
+    """Return the chart names as a quoted SQL list, for OGR filters that take no parameters."""
+    return ", ".join("'" + str(name).replace("'", "''") + "'"
+                     for name in _enc_filter_values(layer_name, enc_names))
+
+
 # ==============================================================================
 # CORE CONVERSION AND UPDATE CLASSES
 # ==============================================================================
@@ -907,7 +925,7 @@ class S57Advanced:
                 # Create memory dataset
                 # NOTE: GDAL 3.11+ deprecates 'Memory' driver in favor of 'MEM'
                 # When upgrading to GDAL 3.11.3+, change 'Memory' to 'MEM'
-                # See docs/reference/troubleshooting.md - "GDAL 3.11+ Driver Deprecations"
+                # See documentation/reference/troubleshooting.md - "GDAL 3.11+ Driver Deprecations"
                 mem_driver = ogr.GetDriverByName('Memory')
                 mem_ds = mem_driver.CreateDataSource(f'batch_{enc_name}_{layer_name}')
                 
@@ -3025,9 +3043,9 @@ class ENCDataFactory:
                 raise ValueError(f"Unsupported file type: {suffix}")
         return None
 
-    def _unify_dataframe(self, gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    def _unify_dataframe(self, gdf: Union[gpd.GeoDataFrame, pd.DataFrame]) -> Union[gpd.GeoDataFrame, pd.DataFrame]:
         """
-        Standardizes a GeoDataFrame to a common schema.
+        Standardizes a GeoDataFrame, or a DataFrame without geometry, to a common schema.
         - Renames columns to a consistent lowercase format using S-57 definitions.
         - Enforces data types (Integer, Float) based on S-57 attribute definitions.
         - Parses JSON-like string columns into Python lists for easier analysis.
@@ -3040,9 +3058,11 @@ class ENCDataFactory:
         s57_utils = S57Utils()
 
         # --- 1. Standardize geometry column name FIRST ---
-        geom_col_name = unified_gdf.geometry.name
-        if geom_col_name != 'geometry':
-            unified_gdf = unified_gdf.rename_geometry('geometry')
+        # Layers without geometry (dsid, c_aggr, c_asso) arrive as a plain DataFrame.
+        if isinstance(unified_gdf, gpd.GeoDataFrame):
+            geom_col_name = unified_gdf.geometry.name
+            if geom_col_name != 'geometry':
+                unified_gdf = unified_gdf.rename_geometry('geometry')
 
         # --- 2. Enforce Data Types BEFORE lowercasing columns ---
         # This is the critical change. We iterate over the original column names
@@ -3124,11 +3144,17 @@ class ENCDataFactory:
                 # Check if the column contains strings that look like lists/JSON
                 # The `pyogrio` engine often reads list-like columns as object arrays of lists already.
                 # The PostGIS driver may read them as JSON strings. This handles both cases.
-                if unified_gdf[col].dtype == 'object':
-                    # Missing values (None) in list columns are replaced with empty lists
-                    # to ensure consistent data structure across all rows.
-                    is_list_or_none = unified_gdf[col].apply(lambda x: isinstance(x, (list, type(None), str)))
-                    if not is_list_or_none.all():
+                # Text columns are `object` on pandas 2 and `str` on pandas 3.
+                if (pd.api.types.is_object_dtype(unified_gdf[col])
+                        or pd.api.types.is_string_dtype(unified_gdf[col])):
+                    # Missing values (None, NaN or pd.NA, depending on the column type) are replaced
+                    # with empty lists to ensure consistent data structure across all rows.
+                    def is_missing(item):
+                        return pd.api.types.is_scalar(item) and pd.isna(item)
+
+                    is_list_text_or_missing = unified_gdf[col].apply(
+                        lambda x: isinstance(x, (list, str)) or is_missing(x))
+                    if not is_list_text_or_missing.all():
                         logger.warning(f"Column '{col}' contains non-list/string types. Skipping unification.")
                         continue
 
@@ -3139,12 +3165,13 @@ class ENCDataFactory:
                             if isinstance(item, str) and item.startswith('['):
                                 try:
                                     item = json.loads(item)
-                                except json.JSONDecodeError:
-                                    # If it's not valid JSON, leave it as is for the next step.
+                                except (ValueError, RecursionError):
+                                    # Not valid JSON, or too long or deeply nested to parse:
+                                    # leave it as is for the next step.
                                     pass
 
-                            # If item is None after potential parsing, return an empty list for consistency.
-                            if item is None:
+                            # Return an empty list for missing values, for consistency.
+                            if is_missing(item):
                                 return []
 
                             # List elements are converted to strings for consistency across all sources.
@@ -3167,20 +3194,22 @@ class ENCDataFactory:
 
     def get_layer(self, layer_name: str, filter_by_enc: Optional[List[str]] = None,
                   convert_acronyms: bool = False, convert_properties: bool = False,
-                  prop_mixed: bool = False) -> gpd.GeoDataFrame:
+                  prop_mixed: bool = False) -> Union[gpd.GeoDataFrame, pd.DataFrame]:
         """
         Retrieves a layer and returns it as a standardized GeoDataFrame.
 
+        Layers without geometry (``dsid``, ``c_aggr``, ``c_asso``) are returned as a plain DataFrame.
+
         Args:
             layer_name (str): The name of the layer to retrieve.
-            filter_by_enc (Optional[List[str]]): A list of ENC names to filter by.
+            filter_by_enc (Optional[List[str]]): A list of ENC names to filter by, such as ``US5CA43M``.
             convert_acronyms (bool): If True, converts S-57 column acronyms to full names.
             convert_properties (bool): If True, converts S-57 property values to human-readable meanings.
                                        Requires `convert_acronyms=True`.
             prop_mixed (bool): If True, includes original codes with converted property values, e.g., "sand (1)".
 
         Returns:
-            gpd.GeoDataFrame: A GeoDataFrame with a unified schema.
+            A GeoDataFrame, or a DataFrame for a layer without geometry, with a unified schema.
         """
         logger.info(f"Factory: Getting layer '{layer_name}'...")
         gdf = self.manager.get_layer(layer_name, filter_by_enc)
@@ -3421,8 +3450,9 @@ class PostGISManager:
             self._connector = PostGISConnector(self.db_params, self.schema)
         return self._connector
 
-    def get_layer(self, layer_name: str, filter_by_enc: Optional[List[str]] = None) -> gpd.GeoDataFrame:
-        """Retrieves a full layer from the database as a GeoDataFrame."""
+    def get_layer(self, layer_name: str,
+                  filter_by_enc: Optional[List[str]] = None) -> Union[gpd.GeoDataFrame, pd.DataFrame]:
+        """Retrieves a full layer from the database as a GeoDataFrame, or a DataFrame if it has no geometry."""
         # --- Hardening Step: Validate table name against database metadata ---
         # This prevents SQL injection via the layer_name parameter by ensuring
         # it corresponds to an actual, existing table before being used in a query.
@@ -3442,10 +3472,13 @@ class PostGISManager:
             sql += " WHERE dsid_dsnm IN %s"
             # 2. The data is passed as a separate tuple.
             #    The driver ensures this data is treated as literal values, not code.
-            params = (tuple(filter_by_enc),)
+            params = (tuple(_enc_filter_values(safe_layer_name, filter_by_enc)),)
 
         # 3. GeoPandas (via SQLAlchemy) receives the query and the parameters separately.
         #    It safely combines them at the database level, preventing injection.
+        columns = {col['name'] for col in inspector.get_columns(safe_layer_name, schema=self.schema)}
+        if 'wkb_geometry' not in columns:  # dsid, c_aggr, c_asso
+            return pd.read_sql(sql, self.engine, params=params)
         return gpd.read_postgis(sql, self.engine, params=params, geom_col='wkb_geometry')
 
     def check_and_prepare(self, overwrite: bool = False):
@@ -4565,8 +4598,9 @@ class SpatiaLiteManager:
             "SQLite-based backends (GPKG/SpatiaLite) use a single-writer model."
         )
 
-    def get_layer(self, layer_name: str, filter_by_enc: Optional[List[str]] = None) -> gpd.GeoDataFrame:
-        """Retrieves a full layer from the database as a GeoDataFrame."""
+    def get_layer(self, layer_name: str,
+                  filter_by_enc: Optional[List[str]] = None) -> Union[gpd.GeoDataFrame, pd.DataFrame]:
+        """Retrieves a full layer from the database as a GeoDataFrame, or a DataFrame if it has no geometry."""
         # --- Hardening Step: Validate table name against database metadata ---
         # This prevents SQL injection via the layer_name parameter by ensuring
         # it corresponds to an actual, existing table before being used in a query.
@@ -4579,13 +4613,38 @@ class SpatiaLiteManager:
         where_clause = None
         if filter_by_enc:
             # Create a safe WHERE clause for the underlying OGR driver.
-            # The values are derived from file names, so simple quoting is safe.
-            enc_list_str = ", ".join([f"'{enc}'" for enc in filter_by_enc])
+            enc_list_str = _quoted_enc_list(safe_layer_name, filter_by_enc)
             where_clause = f"dsid_dsnm IN ({enc_list_str})"
 
         # Use fiona engine for SpatiaLite to properly handle StringList/IntegerList fields
         # that pyogrio engine skips as "unsupported OGR type"
-        return gpd.read_file(self.db_path, layer=safe_layer_name, where=where_clause, engine='fiona')
+        gdf = gpd.read_file(self.db_path, layer=safe_layer_name, where=where_clause, engine='fiona')
+        return self._add_number_lists(gdf, safe_layer_name, where_clause)
+
+    def _add_number_lists(self, gdf: Union[gpd.GeoDataFrame, pd.DataFrame], table: str,
+                          where_clause: Optional[str]) -> Union[gpd.GeoDataFrame, pd.DataFrame]:
+        """Add the columns with lists of numbers (``mask``, ``usag``, ...), which fiona leaves out.
+
+        They are stored as JSON text and returned as lists, as from GeoPackage and PostGIS. Rows are matched
+        by their id, because an index can change the order in which SQLite returns them.
+        """
+        quote = self.engine.dialect.identifier_preparer.quote_identifier
+        with self.engine.connect() as conn:
+            columns = conn.exec_driver_sql(f'PRAGMA table_info({quote(table)})').mappings().all()
+            present = {str(c).lower() for c in gdf.columns}
+            names = [c['name'] for c in columns
+                     if c['type'].upper().startswith('JSON') and c['name'].lower() not in present]
+            if not names:
+                return gdf
+            sql = f"SELECT rowid, {', '.join(map(quote, names))} FROM {quote(table)}"
+            if where_clause:
+                sql += f" WHERE {where_clause}"
+            rows = conn.exec_driver_sql(sql)
+            values = {row[0]: [json.loads(v) if v else None for v in row[1:]] for row in rows}
+        with fiona.open(self.db_path, layer=table) as source:
+            ids = [int(i) for i in source.keys(where=where_clause)]
+        lists = pd.DataFrame([values[i] for i in ids], columns=names, index=gdf.index, dtype=object)
+        return gdf.join(lists)
 
     def get_layers_summary(self, include_empty: bool = False) -> pd.DataFrame:
         """
@@ -5254,8 +5313,9 @@ class GPKGManager:
             "SQLite-based backends (GPKG/SpatiaLite) use a single-writer model."
         )
 
-    def get_layer(self, layer_name: str, filter_by_enc: Optional[List[str]] = None) -> gpd.GeoDataFrame:
-        """Retrieves a full layer from the GeoPackage as a GeoDataFrame."""
+    def get_layer(self, layer_name: str,
+                  filter_by_enc: Optional[List[str]] = None) -> Union[gpd.GeoDataFrame, pd.DataFrame]:
+        """Retrieves a full layer from the GeoPackage as a GeoDataFrame, or a DataFrame if it has no geometry."""
         # --- Hardening Step: Validate table name against database metadata ---
         # This prevents SQL injection via the layer_name parameter by ensuring
         # it corresponds to an actual, existing table before being used in a query.
@@ -5275,7 +5335,7 @@ class GPKGManager:
             # Create a safe WHERE clause for the underlying OGR driver.
             # GPKG uses uppercase field names from S-57 standard
             enc_names_only = [enc[0] if isinstance(enc, (tuple, list)) else enc for enc in filter_by_enc]
-            enc_list_str = ", ".join([f"'{e}'" for e in enc_names_only])
+            enc_list_str = _quoted_enc_list(safe_layer_name, enc_names_only)
             where_clause = f"DSID_DSNM IN ({enc_list_str})"
 
         # Use fiona engine for consistent handling of StringList/IntegerList fields across formats

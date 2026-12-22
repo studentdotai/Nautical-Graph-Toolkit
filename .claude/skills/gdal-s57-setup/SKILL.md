@@ -299,6 +299,6 @@ gdal.SetConfigOption("OGR_S57_OPTIONS", "UPDATES=APPLY,...")
 
 ## Cross-References
 
-- **Project Knowledge**: `/dev/rules/CLAUDE.md` (Critical Configuration section)
-- **Code Standards**: `/dev/rules/CODE_STANDARDS.md`
-- **Agent Guidelines**: `/dev/rules/AGENTS.md`
+- **Project Knowledge**: `/dev/rules-local/CLAUDE.md` (Critical Configuration section)
+- **Code Standards**: `/dev/rules-local/CODE_STANDARDS.md`
+- **Agent Guidelines**: `/dev/rules-local/AGENTS.md`

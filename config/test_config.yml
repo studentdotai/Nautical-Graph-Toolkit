@@ -14,8 +14,9 @@
 
 postgis:
   enc_schema: "enc_west"                              # Schema where S-57 ENC layers are stored
-  graph_schema: "graph"                               # Schema where graph tables are stored
-  grid_schema:  "grid"                                # Schema where grid tables are stored
+  graph_schema: "ngt_source_graph_test"               # Test graphs, created by scripts/build_test_graphs.sh; only read by tests
+  grid_schema:  "ngt_source_grid_test"                # Land grids of the test graphs; only read by tests
+  route_schema: "ngt_source_routes_test"              # Routes of the test graphs; only read by tests
   work_mem: "512MB"                                   # PostGIS work memory for spatial operations
   temp_buffers: "512MB"                               # PostGIS temp table memory
   maintenance_work_mem: "4GB"                         # Memory for CTAS index builds
@@ -24,8 +25,27 @@ postgis:
   graph_name:          "fine_graph_test_graph"             # Undirected graph name in PostGIS
   directed_graph_name: "test_graph_directed_postgis_v22w"  # Directed graph name for bearing/edge tests
 
+# Schemas created (and dropped) by integration tests via the pg_test_schema fixture.
+# Values are BASE names: the fixture appends "_<xdist worker>_test" (e.g. ports_main_test),
+# refuses any name not ending in "_test", and only drops schemas it tagged itself.
+# Keep them for inspection with: pytest -m integration --keep-test-schemas
+integration:
+  schemas:
+    ports: "ports"
+    routes: "routes"
+    factory: "factory"
+    graph: "graph"       # directed/enriched/weighted graph tables  -> graph_<worker>_test
+    grid: "grid"         # land-grid / ring tables                  -> grid_<worker>_test
+  routes_table: "rtz_routes"
+  buffer_layers: [uwtroc, wrecks, obstrn, slcons, rectrc, soundg]   # ENC layers for buffer tests
+  ring_distances_nm: [3.0, 4.0, 12.0]                              # ring zones for buffer-land tests
+  ring_land_table: "ring_test_land"                                # uploaded to the grid test schema
+
 paths:
-  gpkg_graph_source: "data/fine_graph_test_graph.gpkg"   # Undirected graph GeoPackage (relative to project root)
+  enc_root: "data/test_files/ENC_SET_TEST"                          # S-57 .000 cells (initial import)
+  enc_root_update0: "data/test_files/ENC_UPDATE_TEST/ENC_ROOT"          # S-57 outdated cells for Update function (optional)
+  enc_root_update1: "data/test_files/ENC_UPDATE_TEST/ENC_ROOT_UPDATE"   # S-57 newer cells to test update function (optional)
+  gpkg_graph_source: "data/test_files/fine_graph_test_graph.gpkg"   # Undirected graph GeoPackage (relative to project root)
   enc_gpkg: "data/enc_west.gpkg"                          # ENC data GeoPackage (relative to project root)
 
 # ===============================================

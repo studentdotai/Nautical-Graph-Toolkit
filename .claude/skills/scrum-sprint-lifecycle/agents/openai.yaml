@@ -1,0 +1,6 @@
+interface:
+  display_name: "Scrum Sprint Lifecycle"
+  short_description: "Sprint capacity math, Sprint Goals, DoR/DoD gates, and /agile:plan /standup /retro"
+  default_prompt: "Use $scrum-sprint-lifecycle (/agile:plan, /agile:standup, or /agile:retro) to calculate sprint capacity, define an outcome-driven Sprint Goal, enforce DoR/DoD gates, and run Scrum ceremonies."
+policy:
+  allow_implicit_invocation: true

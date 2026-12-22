@@ -1,0 +1,66 @@
+{
+  "checks_cmd": "ruff check --isolated --select E9,F63,F7,F82 src tests scripts && pytest tests/core tests/utils",
+  "checks_timeout_sec": 300,
+  "hook_checks_cmd": "",
+  "hook_timeout_sec": 60,
+  "require_checks_cmd": true,
+  "max_rounds": 3,
+  "require_clean_tree": false,
+  "require_auditor_verdicts": true,
+  "require_human_approval": true,
+  "allow_agent_approval": true,
+  "agent_approval_max_complexity": "medium",
+  "human_only_surfaces": [
+    "security",
+    "billing",
+    "accounting",
+    "data_migration"
+  ],
+  "protected_paths": [
+    "scrumban-docs/specs/scrumban.json",
+    "scrumban-docs/specs/templates/**",
+    ".github/workflows/**",
+    ".gitlab-ci.yml"
+  ],
+  "wip_caps": {
+    "ready": 8,
+    "dev": 1,
+    "review": 2,
+    "qa": 1
+  },
+  "routing": {
+    "low": {
+      "code-spec": "sonnet"
+    },
+    "medium": {
+      "code-spec": "opus"
+    },
+    "high": {
+      "code-spec": "opus",
+      "security": "opus",
+      "architecture": "opus"
+    }
+  },
+  "surface_auditors": {
+    "ui": {
+      "ui-ux": "sonnet"
+    },
+    "security": {
+      "security": "opus"
+    },
+    "billing": {
+      "security": "opus",
+      "architecture": "opus"
+    },
+    "accounting": {
+      "security": "opus",
+      "architecture": "opus"
+    },
+    "data_migration": {
+      "architecture": "opus"
+    },
+    "infra": {
+      "architecture": "opus"
+    }
+  }
+}

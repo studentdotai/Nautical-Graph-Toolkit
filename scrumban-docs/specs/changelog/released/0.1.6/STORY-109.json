@@ -1,0 +1,30 @@
+{
+  "story_id": "STORY-109",
+  "title": "Find the failing weight step quickly",
+  "sprint_id": "SPRINT-01",
+  "parent_prd": "PRD-2026-001",
+  "class_of_service": "standard",
+  "complexity": "low",
+  "surfaces": [
+    "tests"
+  ],
+  "capabilities": [
+    "test-safety"
+  ],
+  "why": "All weight tests were in one file of 2,484 lines, so a failure did not show which weight step broke. The tests also did not notice when static penalties or bonuses stopped working.",
+  "what_changes": [
+    "**ADDED**: weight tests in one file per step, and a test for static penalties and bonuses in memory",
+    "**MODIFIED**: none; the toolkit itself does not change"
+  ],
+  "requirements": {
+    "test-safety": {
+      "added": [
+        "Find the failing weight step quickly"
+      ]
+    }
+  },
+  "lessons": [],
+  "git_branch": "story/STORY-109",
+  "archive_folder": "2026-12-22-STORY-109",
+  "archived_at": "2026-12-22T10:35:25Z"
+}

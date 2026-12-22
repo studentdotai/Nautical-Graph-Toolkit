@@ -17,9 +17,9 @@ BACKEND-SPECIFIC FILE:
     Universal configuration shared by all backends: config/workflow_config.yml
 
 DOCUMENTATION:
-    Backend-specific guide: docs/user-guides/workflow-geopackage-guide.md
-    Quick start guide: docs/getting-started/workflow-quickstart.md
-    Setup instructions: docs/getting-started/setup.md
+    Backend-specific guide: documentation/user-guides/workflow-geopackage-guide.md
+    Quick start guide: documentation/getting-started/workflow-quickstart.md
+    Setup instructions: documentation/getting-started/setup.md
 
 CONFIGURATION FILES:
     Database files: Located in local directory (portable, no server required)

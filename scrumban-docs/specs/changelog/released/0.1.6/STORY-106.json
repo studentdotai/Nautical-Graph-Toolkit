@@ -1,0 +1,32 @@
+{
+  "story_id": "STORY-106",
+  "title": "Export a detailed route to GeoPackage",
+  "sprint_id": "SPRINT-01",
+  "parent_prd": "PRD-2026-001",
+  "class_of_service": "standard",
+  "complexity": "medium",
+  "surfaces": [
+    "files",
+    "routing",
+    "tests"
+  ],
+  "capabilities": [
+    "route-export"
+  ],
+  "why": "Exporting a detailed route to GeoPackage failed for every graph loaded from a file, because GeoPackage cannot store the edge attribute `geom`. An unsupported format was reported as a success although nothing was written, and a repeated debug export kept layers from the previous one.",
+  "what_changes": [
+    "**ADDED**: none",
+    "**MODIFIED**: a detailed route can be exported to GeoPackage. Lists and dictionaries are stored as JSON text, and the edge attribute `geom` is stored as `geom_json`. An unsupported format returns `False`, names the supported formats and writes nothing; this includes upper-case names such as `GPKG`, which returned `True` without writing a file. A debug export replaces the whole file, so no old layers remain; if the old file cannot be deleted, it returns `False` and the calculated route is kept"
+  ],
+  "requirements": {
+    "route-export": {
+      "added": [
+        "Export a detailed route to GeoPackage"
+      ]
+    }
+  },
+  "lessons": [],
+  "git_branch": "story/STORY-106",
+  "archive_folder": "2026-12-21-STORY-106",
+  "archived_at": "2026-12-21T14:57:27Z"
+}

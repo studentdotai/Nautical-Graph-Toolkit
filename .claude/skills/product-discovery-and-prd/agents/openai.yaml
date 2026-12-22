@@ -1,0 +1,6 @@
+interface:
+  display_name: "Product Discovery & Lean PRD"
+  short_description: "Frontier grilling, domain modeling (GLOSSARY/ADR), JTBD discovery, and Lean PRDs"
+  default_prompt: "Use $product-discovery-and-prd (/agile:discover or /agile:prd) to grill open product decisions round-by-round, align domain vocabulary in GLOSSARY.md and ADRs, frame JTBD outcomes, and synthesize a Lean PRD with pre-mortem risk analysis."
+policy:
+  allow_implicit_invocation: true

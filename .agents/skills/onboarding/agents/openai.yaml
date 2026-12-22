@@ -1,0 +1,6 @@
+interface:
+  display_name: "Project Onboarding & Knowledge Baker"
+  short_description: "Onboards repositories with baked project rules, AST RepoMap, MemSearch, and skills for Claude Code, Antigravity & Air"
+  default_prompt: "Use $onboarding to inspect this repository, select skill categories, scaffold dev/rules, scrumban-docs/specs, and .memsearch, and bake project knowledge into CLAUDE.md and AGENTS.md."
+policy:
+  allow_implicit_invocation: true

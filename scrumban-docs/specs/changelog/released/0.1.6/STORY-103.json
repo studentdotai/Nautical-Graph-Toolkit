@@ -1,0 +1,32 @@
+{
+  "story_id": "STORY-103",
+  "title": "Verify upgrades against real chart data",
+  "sprint_id": "SPRINT-01",
+  "parent_prd": "PRD-2026-001",
+  "class_of_service": "standard",
+  "complexity": "medium",
+  "surfaces": [
+    "packaging",
+    "tests"
+  ],
+  "capabilities": [
+    "chart-snapshots"
+  ],
+  "why": "No unit test reads a real chart today, so an upgrade could change the converted data unnoticed. 2 tests are skipped because their chart files are missing. `STORY-105` and `STORY-106` need the recorded graph and routes.",
+  "what_changes": [
+    "**ADDED**: recorded chart data and its tests; a hash check whenever the data is loaded; a check against values read without GDAL; the script that made the data; a test of the source distribution",
+    "**MODIFIED**: the source distribution also contains the data, the two `config` files and `pytest.ini`; the 2 skipped tests always run"
+  ],
+  "requirements": {
+    "chart-snapshots": {
+      "added": [
+        "Verify upgrades against real chart data",
+        "Ship the snapshots with the source distribution"
+      ]
+    }
+  },
+  "lessons": [],
+  "git_branch": "story/STORY-103",
+  "archive_folder": "2026-12-21-STORY-103",
+  "archived_at": "2026-12-21T10:03:19Z"
+}

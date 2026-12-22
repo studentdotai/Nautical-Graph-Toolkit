@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrumban Multi-Project Board & Calibration</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #161923;
+    --card: #1d212e;
+    --card-hover: #24293a;
+    --line: #2a3042;
+    --text: #e6e9f2;
+    --muted: #8c95ae;
+    --faint: #636c85;
+    --accent: #60a5fa;
+    --pass: #34d399;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --purple: #c084fc;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 12px; padding: 18px 24px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  h1 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+  .controls { display: flex; align-items: center; gap: 10px; }
+  button {
+    background: var(--card); color: var(--text); border: 1px solid var(--line);
+    border-radius: 7px; padding: 6px 12px; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  button:hover { background: var(--card-hover); border-color: var(--accent); }
+  button.active { background: #1e2a45; border-color: var(--accent); color: #bfdbfe; }
+
+  .summary-strip {
+    display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 24px;
+    border-bottom: 1px solid var(--line); background: #12151e;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 14px; min-width: 130px;
+  }
+  .kpi .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi .val { font-size: 18px; font-weight: 600; font-family: var(--mono); margin-top: 2px; }
+
+  .projects-bar {
+    display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 24px;
+    border-bottom: 1px solid var(--line); align-items: center;
+  }
+  .proj-pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
+    font-size: 12px; cursor: pointer;
+  }
+  .proj-pill.active { border-color: var(--accent); background: #1c2842; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.ms { background: var(--pass); }
+  .dot.noms { background: var(--faint); }
+  .badge {
+    font-family: var(--mono); font-size: 10px; padding: 2px 6px; border-radius: 5px;
+    border: 1px solid var(--line); color: var(--muted);
+  }
+  .badge.human { border-color: var(--danger); color: var(--danger); }
+  .badge.sprint { border-color: var(--purple); color: var(--purple); }
+  .badge.pass { border-color: var(--pass); color: var(--pass); }
+  .badge.changes { border-color: var(--warn); color: var(--warn); }
+  .badge.tier-high { border-color: var(--danger); color: var(--danger); }
+  .badge.tier-medium { border-color: var(--accent); color: var(--accent); }
+  .badge.tier-low { border-color: var(--pass); color: var(--pass); }
+
+  .tabs { display: flex; gap: 8px; padding: 12px 24px 0; }
+  .board {
+    display: grid; grid-template-columns: repeat(6, minmax(200px, 1fr));
+    gap: 14px; padding: 16px 24px 36px; overflow-x: auto; align-items: start;
+  }
+  .col {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+  }
+  .col-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line);
+  }
+  .col-head h2 { margin: 0; font-size: 13px; }
+  .col-head.human h2 { color: var(--danger); }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 11px; margin-bottom: 10px; cursor: pointer; transition: border-color .15s;
+  }
+  .card:hover { border-color: var(--accent); background: var(--card-hover); }
+  .card-top { display: flex; justify-content: space-between; gap: 6px; align-items: center; margin-bottom: 4px; }
+  .card-id { font-family: var(--mono); font-size: 11px; color: var(--accent); }
+  .card-title { font-weight: 600; font-size: 13px; margin: 4px 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .meta-line { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .empty { color: var(--faint); font-size: 12px; text-align: center; padding: 16px 4px; }
+
+  .section { padding: 16px 24px 36px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; font-size: 12px; }
+  th { color: var(--muted); font-weight: 600; background: #12151e; }
+  td.mono { font-family: var(--mono); }
+
+  .drawer-backdrop {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: none; justify-content: flex-end; z-index: 50;
+  }
+  .drawer-backdrop.open { display: flex; }
+  .drawer {
+    width: min(760px, 95vw); height: 100%; background: var(--panel); border-left: 1px solid var(--line);
+    padding: 20px 24px; overflow-y: auto;
+  }
+  .drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  pre {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px;
+    overflow-x: auto; white-space: pre-wrap; font-family: var(--mono); font-size: 12px; line-height: 1.45;
+  }
+
+  /* Command flow guide ("!" tab) */
+  .tabs .tab-help { margin-left: auto; width: 30px; padding: 6px 0; font-weight: 700; font-family: var(--mono); color: var(--warn); }
+  .tabs .tab-help.active { color: var(--warn); }
+  .flow { padding: 16px 24px 36px; display: flex; flex-direction: column; gap: 14px; }
+  .flow-intro { color: var(--muted); font-size: 12px; margin: 0; }
+  .flow-row {
+    display: grid; grid-template-columns: 170px 1fr; gap: 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px;
+  }
+  .row-label h3 { margin: 0 0 4px; font-size: 13px; }
+  .row-label .sub { font-size: 11px; }
+  .row-label .step { font-family: var(--mono); font-size: 11px; color: var(--accent); }
+  .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-start; }
+  .arrow { color: var(--faint); font-family: var(--mono); }
+  .stack { display: flex; flex-direction: column; gap: 6px; }
+  .stack .alt { font-size: 10px; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
+  .gate {
+    font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 5px;
+    border: 1px dashed var(--danger); color: var(--danger); white-space: nowrap;
+  }
+  .flow-board { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 10px; overflow-x: auto; }
+  .flow-col { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-height: 120px; }
+  .flow-col h4 { margin: 0 0 8px; font-size: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .flow-col.human h4 { color: var(--danger); }
+  .flow-col .stack { gap: 8px; }
+  .flow-col .note { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .flow-col .gate { white-space: normal; }
+  .cmd {
+    display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px;
+    padding: 5px 10px; border-radius: 7px; text-align: left; white-space: nowrap;
+    background: var(--card); border: 1px solid var(--line); color: var(--text);
+  }
+  .cmd.agile { border-left: 3px solid var(--purple); }
+  .cmd.scrumban { border-left: 3px solid var(--accent); }
+  .cmd.triage { border-left: 3px solid var(--warn); }
+  .cmd.cli { border-style: dashed; border-left: 3px solid var(--faint); color: var(--muted); }
+  .cmd.human-only::after { content: "you"; font-size: 9px; color: var(--danger); border: 1px solid var(--danger); border-radius: 4px; padding: 0 4px; }
+  .cmd:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11px; color: var(--muted); align-items: center; }
+  .legend .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .cmd-tip {
+    position: fixed; z-index: 60; max-width: 300px; pointer-events: none; display: none;
+    background: #0b0d13; border: 1px solid var(--accent); border-radius: 7px; padding: 8px 10px;
+    font-size: 12px; line-height: 1.4; box-shadow: 0 6px 18px rgba(0, 0, 0, .5);
+  }
+  .cmd-tip .t { font-family: var(--mono); color: var(--accent); font-size: 11px; margin-bottom: 3px; }
+  .panel-sec { margin-top: 16px; }
+  .panel-sec h4 { margin: 0 0 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .panel-sec ol, .panel-sec ul { margin: 0; padding-left: 20px; }
+  .panel-sec li { margin-bottom: 4px; }
+  .panel-sec code, .drawer p code { font-family: var(--mono); font-size: 12px; color: #bfdbfe; }
+  @media (max-width: 900px) { .flow-row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Scrumban Multi-Project Board &amp; Calibration</h1>
+    <div class="sub" id="statusLine">Loading global MemSearch project registry...</div>
+  </div>
+  <div class="controls">
+    <button id="refreshBtn" type="button">Refresh</button>
+    <button id="autoBtn" type="button" class="active">Auto-Refresh: ON</button>
+  </div>
+</header>
+
+<div class="summary-strip" id="summaryStrip"></div>
+<div class="projects-bar" id="projectsBar"></div>
+
+<div class="tabs">
+  <button id="tabBoard" type="button" class="active">Kanban Board</button>
+  <button id="tabCalibration" type="button">Estimate Calibration &amp; Flow</button>
+  <button id="tabFlow" type="button" class="tab-help" title="Command flow: Discover to Merge" aria-label="Command flow guide">!</button>
+</div>
+
+<main id="boardView" class="board"></main>
+<section id="calibrationView" class="section" style="display:none;"></section>
+<section id="flowView" class="flow" style="display:none;"></section>
+<div class="cmd-tip" id="cmdTip" role="tooltip"></div>
+
+<div class="drawer-backdrop" id="drawerBackdrop">
+  <div class="drawer" id="drawerContent"></div>
+</div>
+
+<script>
+let state = null;
+let selectedRepo = "ALL";
+let activeTab = "board";
+let autoRefresh = true;
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function fmtMin(v) {
+  if (v == null) return "-";
+  if (v >= 60) return (v / 60).toFixed(1) + "h";
+  return Math.round(v) + "m";
+}
+
+function fmtRatio(v) {
+  return v == null ? "-" : v.toFixed(2) + "x";
+}
+
+function filteredProjects() {
+  if (!state) return [];
+  if (selectedRepo === "ALL") return state.projects;
+  return state.projects.filter(p => p.repo_root === selectedRepo);
+}
+
+function renderSummary() {
+  const projs = filteredProjects();
+  const active = projs.reduce((a, p) => a + p.active_count, 0);
+  const human = projs.reduce((a, p) => a + p.waiting_human_count, 0);
+  const cal = selectedRepo === "ALL" ? state.global_calibration : (projs[0] ? projs[0].calibration : state.global_calibration);
+  const ov = cal.overall || {};
+  document.getElementById("summaryStrip").innerHTML = `
+    <div class="kpi"><div class="lbl">Projects</div><div class="val">${projs.length}</div></div>
+    <div class="kpi"><div class="lbl">Active WIP</div><div class="val">${active}</div></div>
+    <div class="kpi"><div class="lbl">Needs Human</div><div class="val" style="color:${human ? 'var(--danger)' : 'var(--pass)'}">${human}</div></div>
+    <div class="kpi"><div class="lbl">Agent Actual/Est</div><div class="val">${fmtRatio(ov.median_agent_ratio)}</div></div>
+    <div class="kpi"><div class="lbl">Human Actual/Est</div><div class="val">${fmtRatio(ov.median_human_ratio)}</div></div>
+    <div class="kpi"><div class="lbl">Flow Efficiency</div><div class="val">${ov.median_flow_efficiency_pct != null ? ov.median_flow_efficiency_pct + '%' : '-'}</div></div>
+    <div class="kpi"><div class="lbl">Rework Rate</div><div class="val">${ov.rework_rate_pct != null ? ov.rework_rate_pct + '%' : '-'}</div></div>
+  `;
+}
+
+function renderProjectsBar() {
+  const bar = document.getElementById("projectsBar");
+  const pills = [`<button type="button" class="proj-pill ${selectedRepo === 'ALL' ? 'active' : ''}" data-repo="ALL">All Projects (${state.projects.length})</button>`];
+  for (const p of state.projects) {
+    const msDot = `<span class="dot ${p.has_memsearch ? 'ms' : 'noms'}" title="${p.has_memsearch ? 'MemSearch configured' : 'No MemSearch'}"></span>`;
+    const sprintTag = p.sprint ? `<span class="badge sprint">${esc(p.sprint.integration_branch)}</span>` : "";
+    const humanTag = p.waiting_human_count ? `<span class="badge human">${p.waiting_human_count} human</span>` : "";
+    pills.push(
+      `<button type="button" class="proj-pill ${selectedRepo === p.repo_root ? 'active' : ''}" data-repo="${esc(p.repo_root)}">` +
+      `${msDot}<strong>${esc(p.name)}</strong><span class="badge">${p.total_cards}</span>${sprintTag}${humanTag}</button>`
+    );
+  }
+  bar.innerHTML = pills.join("");
+  bar.querySelectorAll("button[data-repo]").forEach(btn => {
+    btn.addEventListener("click", () => { selectedRepo = btn.dataset.repo; renderAll(); });
+  });
+}
+
+function cardHtml(c) {
+  const t = c.timing || {};
+  const lastRound = (c.audit_rounds && c.audit_rounds.length) ? c.audit_rounds[c.audit_rounds.length - 1] : null;
+  let auditChips = "";
+  if (lastRound) {
+    auditChips = Object.entries(lastRound.verdicts || {}).map(([lens, v]) =>
+      `<span class="badge ${v === 'PASS' ? 'pass' : 'changes'}">${esc(lens)}:${esc(v)}</span>`
+    ).join("");
+  }
+  const reworkBadge = (c.board_column === "rework" || c.rework_note) ? `<span class="badge human">REWORK</span>` : "";
+  const pauseBadge = t.paused ? `<span class="badge changes">PAUSED</span>` : "";
+  const ageBadge = c.age_pct_sle >= 70 ? `<span class="badge changes">${c.age_pct_sle}% SLE</span>` : "";
+  return `
+    <div class="card" data-repo="${esc(c.repo_root)}" data-story="${esc(c.story_id)}">
+      <div class="card-top">
+        <span class="card-id">${esc(c.story_id)}</span>
+        <span class="badge">${esc(c.project)}</span>
+      </div>
+      <div class="card-title">${esc(c.title || c.story_id)}</div>
+      <div class="chips">
+        <span class="badge tier-${esc(c.complexity)}">${esc(c.complexity)}</span>
+        <span class="badge">${esc(c.board_column)}</span>
+        ${c.git_branch ? `<span class="badge">${esc(c.git_branch)}</span>` : ""}
+        ${reworkBadge}${pauseBadge}${ageBadge}
+      </div>
+      ${auditChips ? `<div class="chips">${auditChips}</div>` : ""}
+      <div class="meta-line">
+        Tasks ${c.tasks_done}/${c.tasks_total} | Agent ${fmtMin(t.agent_active_min)} (est ${fmtMin(c.est_agent_min)}) | Human ${fmtMin(t.human_wait_min)} (est ${fmtMin(c.est_human_min)})
+      </div>
+    </div>`;
+}
+
+function renderBoard() {
+  const projs = filteredProjects();
+  const cards = projs.flatMap(p => p.cards || []);
+  const shipped = projs.flatMap(p => p.recent_shipped || []).slice(-10).reverse();
+  const cols = [
+    { key: "backlog", title: "Backlog (next sprint)", cls: "", items: cards.filter(c => c.board_column === "backlog") },
+    { key: "ready", title: "Ready Queue", cls: "", items: cards.filter(c => c.board_column === "ready") },
+    { key: "dev", title: "1. Dev & Fresh Audit", cls: "", items: cards.filter(c => ["dev_doing", "dev_audit", "dev_done"].includes(c.board_column)) },
+    { key: "review", title: "2. Human Review / Rework", cls: "human", items: cards.filter(c => ["human_review", "rework"].includes(c.board_column)) },
+    { key: "verify", title: "3. Verification", cls: "", items: cards.filter(c => c.board_column === "verification") },
+  ];
+  const boardEl = document.getElementById("boardView");
+  const colHtml = cols.map(col => `
+    <div class="col">
+      <div class="col-head ${col.cls}"><h2>${col.title}</h2><span class="badge">${col.items.length}</span></div>
+      ${col.items.length ? col.items.map(cardHtml).join("") : `<div class="empty">No cards</div>`}
+    </div>`).join("");
+
+  const shippedHtml = `
+    <div class="col">
+      <div class="col-head"><h2>Recently Shipped</h2><span class="badge">${shipped.length}</span></div>
+      ${shipped.length ? shipped.map(r => `
+        <div class="card" data-repo="${esc(r.repo_root)}" data-story="${esc(r.story_id)}">
+          <div class="card-top"><span class="card-id">${esc(r.story_id)}</span><span class="badge">${esc(r.project)}</span></div>
+          <div class="card-title">${esc(r.title || r.story_id)}</div>
+          <div class="chips">
+            <span class="badge tier-${esc(r.complexity)}">${esc(r.complexity)}</span>
+            <span class="badge pass">Flow ${r.flow_efficiency_pct}%</span>
+          </div>
+          <div class="meta-line">Agent ${fmtMin(r.actual_agent_min)} (${fmtRatio(r.agent_ratio)}) | Human ${fmtMin(r.actual_human_min)} (${fmtRatio(r.human_ratio)})</div>
+        </div>`).join("") : `<div class="empty">No archived stories yet</div>`}
+    </div>`;
+
+  boardEl.innerHTML = colHtml + shippedHtml;
+  boardEl.querySelectorAll(".card").forEach(el => {
+    el.addEventListener("click", () => openDrawer(el.dataset.repo, el.dataset.story));
+  });
+}
+
+function renderCalibration() {
+  const projs = filteredProjects();
+  const cal = selectedRepo === "ALL" ? state.global_calibration : (projs[0] ? projs[0].calibration : state.global_calibration);
+  const tierRows = Object.entries(cal.by_complexity || {}).map(([tier, s]) => `
+    <tr>
+      <td><span class="badge tier-${esc(tier)}">${esc(tier)}</span></td>
+      <td class="mono">${s.count}</td>
+      <td class="mono">${fmtMin(s.median_actual_agent_min)}</td>
+      <td class="mono">${fmtRatio(s.median_agent_ratio)}</td>
+      <td class="mono">${fmtMin(s.median_actual_human_min)}</td>
+      <td class="mono">${fmtRatio(s.median_human_ratio)}</td>
+      <td class="mono">${s.median_flow_efficiency_pct != null ? s.median_flow_efficiency_pct + '%' : '-'}</td>
+      <td class="mono">${s.rework_rate_pct}%</td>
+    </tr>`).join("");
+
+  const recentRows = (cal.recent || []).slice().reverse().map(r => `
+    <tr>
+      <td class="mono">${esc(r.project)}</td>
+      <td class="mono">${esc(r.story_id)}</td>
+      <td><span class="badge tier-${esc(r.complexity)}">${esc(r.complexity)}</span></td>
+      <td class="mono">${fmtMin(r.est_agent_min)} / ${fmtMin(r.actual_agent_min)} (${fmtRatio(r.agent_ratio)})</td>
+      <td class="mono">${fmtMin(r.est_human_min)} / ${fmtMin(r.actual_human_min)} (${fmtRatio(r.human_ratio)})</td>
+      <td class="mono">${r.flow_efficiency_pct}%</td>
+      <td class="mono">${r.rework_count}</td>
+      <td class="mono">${esc((r.archived_at || "").slice(0, 10))}</td>
+    </tr>`).join("");
+
+  document.getElementById("calibrationView").innerHTML = `
+    <h3>Estimate Calibration by Complexity Tier</h3>
+    <table>
+      <thead><tr><th>Tier</th><th>Stories</th><th>Median Agent</th><th>Agent Ratio (Act/Est)</th><th>Median Human</th><th>Human Ratio</th><th>Flow Eff.</th><th>Rework Rate</th></tr></thead>
+      <tbody>${tierRows || '<tr><td colspan="8" class="empty">Archive stories to build calibration history.</td></tr>'}</tbody>
+    </table>
+    <h3 style="margin-top:24px;">Recent Completed Stories (Estimate vs. Actual)</h3>
+    <table>
+      <thead><tr><th>Project</th><th>Story</th><th>Tier</th><th>Agent (Est / Act)</th><th>Human (Est / Act)</th><th>Flow Eff.</th><th>Reworks</th><th>Archived</th></tr></thead>
+      <tbody>${recentRows || '<tr><td colspan="8" class="empty">No completed stories logged yet.</td></tr>'}</tbody>
+    </table>`;
+}
+
+async function openDrawer(repo, story) {
+  const backdrop = document.getElementById("drawerBackdrop");
+  const drawer = document.getElementById("drawerContent");
+  backdrop.classList.add("open");
+  drawer.innerHTML = `<div class="empty">Loading ${esc(story)}...</div>`;
+  try {
+    const res = await fetch(`/api/card?repo=${encodeURIComponent(repo)}&story=${encodeURIComponent(story)}`);
+    if (!res.ok) throw new Error("Card not found");
+    const d = await res.json();
+    const c = d.card || {};
+    const t = c.timing || {};
+    const summaryList = (c.summary || []).map(b => `<li>${esc(b)}</li>`).join("");
+    const roundBlocks = (d.rounds || []).map(rd => {
+      const items = Object.entries(rd.audits || {}).map(([lens, text]) =>
+        `<h4>${esc(rd.round)} — auditor-${esc(lens)}</h4><pre>${esc(text)}</pre>`
+      ).join("");
+      return items;
+    }).join("");
+    const fileBlocks = ["review-brief.md", "proposal.md", "design.md", "tasks.md"]
+      .filter(k => d.files && d.files[k])
+      .map(k => `<h4>${esc(k)}</h4><pre>${esc(d.files[k])}</pre>`).join("");
+
+    drawer.innerHTML = `
+      <div class="drawer-head">
+        <div>
+          <strong style="font-size:16px;">${esc(c.story_id)}: ${esc(c.title)}</strong>
+          <div class="sub">col=${esc(c.board_column)} | tier=${esc(c.complexity)} | branch=${esc(c.git_branch || '-')} -> ${esc(c.base_branch || '-')}</div>
+        </div>
+        <button id="closeDrawerBtn" type="button">Close</button>
+      </div>
+      <div class="meta-line" style="margin-bottom:12px;">
+        Agent Active: ${fmtMin(t.agent_active_min)} (est ${fmtMin(c.est_agent_min)}) |
+        Human Wait/Review: ${fmtMin(t.human_wait_min)} (est ${fmtMin(c.est_human_min)}) |
+        Flow Efficiency: ${t.flow_efficiency_pct || 0}% | Reworks: ${t.rework_count || 0}
+      </div>
+      ${summaryList ? `<h4>Summary</h4><ul>${summaryList}</ul>` : ""}
+      ${roundBlocks}
+      ${fileBlocks}
+    `;
+    document.getElementById("closeDrawerBtn").addEventListener("click", () => backdrop.classList.remove("open"));
+  } catch (e) {
+    drawer.innerHTML = `<div class="empty">Failed to load card: ${esc(e.message)}</div>`;
+  }
+}
+
+// ---- Command flow guide ("!" tab): static reference, independent of /api data ----
+const CLI = "scrumban_spec.py";
+const CMDS = {
+  "agile:discover": {
+    kind: "agile", syntax: "/agile:discover [topic]", stage: "Before the board: discovery",
+    short: "Interactive discovery: question rounds, glossary terms and ADRs.",
+    does: [
+      "Maps the product decision tree and gathers repo facts in the background.",
+      "Asks one frontier round at a time (❓ Qn with a ➡️ recommended answer) and waits for your answers.",
+      "Records settled terms in GLOSSARY.md and hard-to-reverse decisions in docs/adr/.",
+      "Frames JTBD and an opportunity solution tree; drafts interview scripts, or questionnaires in scrumban-docs/prd/, for gaps only others can answer.",
+    ],
+    next: "/agile:prd",
+  },
+  "agile:prd": {
+    kind: "agile", syntax: "/agile:prd [idea] [--fast]", stage: "Before the board: PRD", gate: "Human Gate 1: PRD sign-off",
+    short: "Writes a Lean PRD with a pre-mortem; runs discovery first if decisions are open.",
+    does: [
+      "After /agile:discover: synthesizes the settled decisions, glossary and ADRs without re-interviewing.",
+      "Cold start: runs a compact grilling round first (skipped with --fast).",
+      "Fills the Lean PRD template, including JTBD and pre-mortem risks, in scrumban-docs/prd/PRD-YYYY-NNN-<slug>.md.",
+      "Stops for your PRD sign-off. Nothing moves to the backlog before it.",
+    ],
+    next: "/agile:backlog",
+  },
+  "agile:backlog": {
+    kind: "agile", syntax: "/agile:backlog [prd-id]", stage: "Before the board: backlog",
+    short: "Turns the approved PRD into a story map, INVEST stories, Gherkin ACs and a ranked backlog.",
+    does: [
+      "Builds the 2D story map (Slice 0 walking skeleton, Slice 1 MVP, Slice 2+).",
+      "Splits stories vertically to 3 days or less.",
+      "Writes INVEST stories with 4-quadrant Gherkin ACs (happy path, validation, access/isolation, UI/SLA states).",
+      "Ranks them with WSJF/RICE. Refuses to run on a PRD that is not signed off.",
+      "Saves scrumban-docs/backlog/<prd-id>-story-map.md and <prd-id>-backlog.md.",
+    ],
+    next: "/agile:plan", alts: "/agile:map and /agile:stories run single phases of this.",
+  },
+  "agile:map": {
+    kind: "agile", syntax: "/agile:map [prd-id]", stage: "Before the board: backlog (one phase)",
+    short: "Only the story map: backbone activities and release slices, no tickets yet.",
+    does: ["Runs only the story-mapping phase of /agile:backlog.", "Useful to agree on slices before writing full stories.", "Saves scrumban-docs/backlog/<prd-id>-story-map.md."],
+    next: "/agile:stories or /agile:backlog",
+  },
+  "agile:stories": {
+    kind: "agile", syntax: "/agile:stories [slice or story]", stage: "Before the board: backlog (one phase)",
+    short: "Splits one slice or an oversized story into INVEST stories with Gherkin ACs.",
+    does: ["Runs only the splitting, acceptance-criteria and ranking phases.", "Targets 3 days or less per story, with WSJF scores."],
+    next: "/agile:plan",
+  },
+  "agile:plan": {
+    kind: "agile", syntax: "/agile:plan [sprint-n]", stage: "Before the board: sprint planning", gate: "Human Gate 2: sprint checkout",
+    short: "Sprint planning: DoR audit, capacity math, sprint goal and subtasks.",
+    does: [
+      "Audits the 7 Definition of Ready gates.",
+      "Computes net capacity (0.70 focus factor, 70/20/10 buffers).",
+      "Sets an outcome sprint goal and breaks stories into subtasks of 1 day or less.",
+      "Waits for team approval, records the plan in scrumban-docs/sprints/<sprint-id>/plan.md, then runs sprint-start to open the dev integration branch.",
+      "Carried-over cards in backlog join only when promoted with move <id> ready.",
+    ],
+    next: "/scrumban:propose <id>",
+  },
+  "sprint-start": {
+    kind: "cli", syntax: `${CLI} sprint-start <sprint-id>`, stage: "Before the board: run by /agile:plan",
+    short: "Opens the ephemeral sprint branch dev from main.",
+    does: ["Run by /agile:plan after the team approves.", "Protects main and dev from direct coding; sprint stories merge into dev.", "Skip it for pure Kanban projects without sprints."],
+  },
+  "scrumban:propose": {
+    kind: "scrumban", syntax: "/scrumban:propose <id>", stage: "Board: Sprint Backlog → Ready", gate: "Human Gate 2: replenishment",
+    short: "Scaffolds the card's spec folder and puts it on the board.",
+    does: [
+      `Runs ${CLI} propose <id> --capability <cap> --title "...".`,
+      "Writes scrumban-docs/specs/changes/<id>/: proposal.md, design.md (SUB-0 contract lock), tasks.md, specs/<cap>/spec.md with all 4 Gherkin quadrants.",
+      "Replaces every TODO(scaffold) and runs verify-gate --allow-incomplete-tasks.",
+      "During an active sprint the card lands in backlog until you promote it with move <id> ready.",
+      "--create-branch scaffolds on story/<id>; --update-meta refines complexity/surfaces.",
+    ],
+    next: "/scrumban:dev <id>",
+  },
+  "scrumban:dev": {
+    kind: "scrumban", syntax: "/scrumban:dev <id>", stage: "Board: Ready → 1. Dev → 2. Human Review", gate: "Stops at Human Gate 3",
+    short: "Autonomous dev loop: implement, audit, repeat, then hand over for review.",
+    does: [
+      "branch-start + move dev_doing (Dev WIP cap, branch protection, requirement collisions).",
+      "Implements every subtask in tasks.md with tests.",
+      "dev_audit: verify-gate runs the project checks, route picks auditors, fresh read-only auditors stamp VERDICT + CODE_FINGERPRINT. Loops back up to max_rounds.",
+      "dev_done → human_review (if Review WIP allows), writes review-brief.md, then stops.",
+      "Never approves or ships its own work.",
+    ],
+    next: "Review the PR, then /scrumban:approve <id> or /scrumban:rework <id>",
+  },
+  "scrumban:audit": {
+    kind: "scrumban", syntax: "/scrumban:audit <id>", stage: "Board: 1. Dev (single step)",
+    short: "Runs the audit gate and routed auditors without moving the card.",
+    does: ["Runs verify-gate <id> and dispatches the routed fresh auditors.", "Does not advance to human_review. Use it to check a card mid-loop."],
+  },
+  "scrumban:approve": {
+    kind: "scrumban", human: true, syntax: "/scrumban:approve <id> [--approver <name>]", stage: "Board: 2. Human Review", gate: "Human Gate 3: approval",
+    short: "Records your review approval (low/medium, non-sensitive cards).",
+    does: [
+      "Typing the command is your chat consent; Claude cannot invoke it on its own.",
+      `Runs ${CLI} approve-review <id> --via-agent, bound to the current CODE_FINGERPRINT.`,
+      "Refused for high complexity or security / billing / accounting / data_migration cards: use the terminal approve-review instead.",
+      "Stops after recording. Shipping is a separate step.",
+    ],
+    next: "/scrumban:ship <id>",
+  },
+  "approve-review": {
+    kind: "cli", human: true, syntax: `${CLI} approve-review <id>`, stage: "Board: 2. Human Review (your terminal)", gate: "Human Gate 3: approval",
+    short: "Direct approval in your own terminal; required for sensitive or high-complexity cards.",
+    does: [
+      "Shows the gate and auditor summary, then asks you to type the story id on /dev/tty.",
+      "The agent shell has no terminal, and Claude Code's ! prefix does not work either: run it in a real terminal.",
+    ],
+    next: "/scrumban:ship <id>",
+  },
+  "scrumban:rework": {
+    kind: "scrumban", syntax: '/scrumban:rework <id> "<reason>"', stage: "Board: 2. Human Review ↔ Rework",
+    short: "Sends the card back with your note, fixes it and returns it to review.",
+    does: [
+      "move <id> rework --rework-note: stays in the review slot, increments audit_round, clears any stale approval.",
+      "Fixes the code and records the lesson in specs/<cap>/learn/<issue>.md.",
+      "Re-runs verify-gate and the routed auditors, then moves back to human_review.",
+    ],
+    next: "Review again, then /scrumban:approve <id>",
+  },
+  "scrumban:ship": {
+    kind: "scrumban", syntax: "/scrumban:ship <id>", stage: "Board: 2. Human Review → 3. Verification → archive",
+    short: "After approval: verifies, archives into capabilities/ and commits. Stops before merging.",
+    does: [
+      "Requires your approval bound to the current CODE_FINGERPRINT.",
+      "move <id> verification, then verify-gate (stamps gate-verification.md) and checks every Q1–Q4 scenario has a passing test.",
+      "archive <id>: merges the spec delta and learn/*.md into capabilities/, moves the card to archive/.",
+      "Commits on the story branch and stops. It never merges.",
+    ],
+    next: "/scrumban:merge <id>",
+  },
+  "scrumban:verify": {
+    kind: "scrumban", syntax: "/scrumban:verify <id>", stage: "Board: 3. Verification (single step)",
+    short: "Moves an approved card to verification and runs its checks, without archiving.",
+    does: ["Confirms approval, runs move <id> verification and verify-gate.", "Reports and stops. Archive later with /scrumban:archive."],
+  },
+  "scrumban:archive": {
+    kind: "scrumban", syntax: "/scrumban:archive <id>", stage: "Board: 3. Verification (single step)",
+    short: "Only archives: merges the spec delta into capabilities/.",
+    does: ["Refuses unless the card is in verification, all tasks are done and no placeholders remain.", "Never overwrites an existing archive folder."],
+    next: "/scrumban:merge <id>",
+  },
+  "scrumban:merge": {
+    kind: "scrumban", human: true, syntax: "/scrumban:merge <id> [--squash] [--keep-branch] [--delete-remote] [--merge-mode local|pr]",
+    stage: "After the board: merge",
+    short: "Merges the archived story branch into dev (or main) and deletes it.",
+    does: [
+      `Runs ${CLI} ship-branch <id>, passing through only the options you give.`,
+      "Requires the story branch checked out with a clean tree, an archived card, a valid gate receipt and approval.",
+      "Merges into dev during a sprint, or main in direct mode / Expedite hotfix (then syncs main → dev).",
+      "Claude cannot invoke it on its own and does not push unless you ask.",
+    ],
+    next: "Next card (/scrumban:propose) or, at sprint end, /agile:retro",
+  },
+  "agile:retro": {
+    kind: "agile", syntax: "/agile:retro [sprint-n]", stage: "After the board: sprint close", gate: "Human confirms Sprint Review",
+    short: "Sprint review, DoD audit and blameless retro with 1–2 owned experiments.",
+    does: [
+      "Summarizes sprint-goal attainment and flow telemetry; audits the Sprint Definition of Done.",
+      "Every card outside backlog blocks sprint-close: finish it, or defer an unstarted one with move <id> backlog.",
+      "Runs a blameless retro and creates 1–2 owned RETRO-NN experiments for the next sprint, in scrumban-docs/sprints/<sprint-id>/review-retro.md.",
+      "After you confirm the review, runs sprint-close.",
+    ],
+  },
+  "sprint-close": {
+    kind: "cli", syntax: `${CLI} sprint-close --test-cmd "<tests>"`, stage: "After the board: run by /agile:retro",
+    short: "Verifies sprint DoD, merges dev → main and deletes dev.",
+    does: ["Run by /agile:retro once all sprint cards are archived or deferred.", "--force only with your explicit approval."],
+  },
+  "agile:standup": {
+    kind: "agile", syntax: "/agile:standup", stage: "Anytime: daily",
+    short: "Daily scrum: walks the board right to left and assigns swarming.",
+    does: ["Reads status, walks Verification → Human Review → Dev → Ready.", "Flags cards older than 70% of the SLE and proposes who swarms where."],
+  },
+  "scrumban:status": {
+    kind: "scrumban", syntax: "/scrumban:status", stage: "Anytime",
+    short: "Board snapshot: WIP vs caps, card age, collisions.",
+    does: ["WIP per column against caps.", "Work item age against the 85th-percentile SLE.", "Ready ≤ 3 replenishment trigger and requirement collisions."],
+  },
+  "scrumban:move": {
+    kind: "scrumban", syntax: "/scrumban:move <id> <column>", stage: "Anytime",
+    short: "Moves a card by hand, still enforcing WIP and gate checks.",
+    does: ["Columns: backlog, ready, dev_doing, dev_audit, dev_done, human_review, rework, verification.", "move <id> ready promotes a backlog card into the sprint; move <id> backlog defers it."],
+  },
+  "scrumban:forecast": {
+    kind: "scrumban", syntax: "/scrumban:forecast", stage: "Anytime",
+    short: "Monte Carlo delivery forecast from weekly throughput.",
+    does: ["Uses the throughput log or a history you pass.", "Reports P50, P85 (standard SLE) and P95 (fixed-date) delivery weeks."],
+  },
+  "scrumban:board": {
+    kind: "scrumban", syntax: "/scrumban:board", stage: "Anytime",
+    short: "Launches this dashboard.",
+    does: ["Registers the repo in ~/.memsearch/scrumban-projects.json and serves this page.", "Shows all projects, sprint status, agent vs human flow time and estimate calibration."],
+  },
+  "pause": {
+    kind: "cli", syntax: `${CLI} pause <id>  /  resume <id>`, stage: "Anytime",
+    short: "Stops and restarts a card's flow-time clock.",
+    does: ["Keeps overnight or weekend idle time out of calibration metrics."],
+  },
+  "triage:issue": {
+    kind: "triage", syntax: "/triage:issue <url-or-number> [--platform github|gitlab]", stage: "Outside the flow",
+    short: "Safely investigates an external issue without creating a card.",
+    does: [
+      "Fetches the issue as quoted untrusted text into scrumban-docs/specs/triage/<id>/.",
+      "Read-only diagnosis; for likely bugs, a draft failing test on an isolated triage/<id> branch.",
+      "Writes triage-report.md and stops. You choose: promote with /scrumban:propose, ask for info, or discard.",
+    ],
+  },
+};
+
+function cmdLabel(key) {
+  const c = CMDS[key];
+  return c.kind === "cli" ? key : "/" + key;
+}
+
+function cmdBtn(key) {
+  const c = CMDS[key];
+  return `<button type="button" class="cmd ${c.kind}${c.human ? " human-only" : ""}" data-cmd="${esc(key)}">${esc(cmdLabel(key))}</button>`;
+}
+
+const ARROW = `<span class="arrow" aria-hidden="true">→</span>`;
+
+function renderFlow() {
+  const el = document.getElementById("flowView");
+  const col = (title, items, cls = "") => `
+    <div class="flow-col ${cls}"><h4>${title}</h4><div class="stack">${items.join("")}</div></div>`;
+  const note = (t) => `<div class="note">${t}</div>`;
+  const alt = (t) => `<div class="alt">${t}</div>`;
+  const gate = (t) => `<span class="gate">${t}</span>`;
+
+  el.innerHTML = `
+    <p class="flow-intro">Hover a command for a summary, click it for details. Per card: propose → dev → approve → ship → merge.</p>
+    <div class="legend">
+      <span><span class="swatch" style="background:var(--purple)"></span>/agile: product &amp; sprint</span>
+      <span><span class="swatch" style="background:var(--accent)"></span>/scrumban: card flow</span>
+      <span><span class="swatch" style="background:var(--warn)"></span>/triage</span>
+      <span><span class="swatch" style="background:var(--faint)"></span>terminal CLI (${CLI})</span>
+      <span class="gate">Human gate</span>
+    </div>
+
+    <div class="flow-row">
+      <div class="row-label"><div class="step">Discovery &amp; Sprint Planning</div><h3>Before the board</h3><div class="sub">Discovery → PRD → backlog → sprint</div></div>
+      <div class="chain">
+        ${cmdBtn("agile:discover")}${ARROW}
+        <div class="stack">${cmdBtn("agile:prd")}${gate("Gate 1: PRD sign-off")}</div>${ARROW}
+        <div class="stack">${cmdBtn("agile:backlog")}${alt("or one phase")}${cmdBtn("agile:map")}${cmdBtn("agile:stories")}</div>${ARROW}
+        <div class="stack">${cmdBtn("agile:plan")}${gate("Gate 2: sprint checkout")}${cmdBtn("sprint-start")}</div>${ARROW}
+        <span class="note" style="color:var(--muted);font-size:11px;">stories wait in the Sprint Backlog ↓</span>
+      </div>
+    </div>
+
+    <div class="flow-row">
+      <div class="row-label"><div class="step">Sprint Flow</div><h3>On the board</h3><div class="sub">Repeat per card</div></div>
+      <div class="flow-board">
+        ${col("Backlog (next sprint)", [
+          note("Cards proposed mid-sprint or carried over wait here."),
+          cmdBtn("scrumban:move"), note("<code>move &lt;id&gt; ready</code> promotes a card into the sprint."),
+        ])}
+        ${col("Ready Queue", [
+          cmdBtn("scrumban:propose"), gate("Gate 2: replenish when Ready ≤ 3"),
+        ])}
+        ${col("1. Dev &amp; Fresh Audit", [
+          cmdBtn("scrumban:dev"), note("dev_doing ↔ dev_audit → dev_done, automatic."),
+          alt("single step"), cmdBtn("scrumban:audit"),
+        ])}
+        ${col("2. Human Review / Rework", [
+          gate("Gate 3: your review"),
+          cmdBtn("scrumban:approve"), alt("sensitive / high"), cmdBtn("approve-review"),
+          alt("changes needed"), cmdBtn("scrumban:rework"),
+        ], "human")}
+        ${col("3. Verification", [
+          cmdBtn("scrumban:ship"), note("verify → archive → commit, then stops."),
+          alt("single steps"), cmdBtn("scrumban:verify"), cmdBtn("scrumban:archive"),
+        ])}
+        ${col("Recently Shipped", [
+          note("Archived into <code>capabilities/</code>. The story branch still needs merging ↓"),
+        ])}
+      </div>
+    </div>
+
+    <div class="flow-row">
+      <div class="row-label"><div class="step">Sprint Retrospective</div><h3>After the board</h3><div class="sub">Merge, then close the sprint</div></div>
+      <div class="chain">
+        ${cmdBtn("scrumban:merge")}${ARROW}
+        <span class="note" style="color:var(--muted);font-size:11px;">more cards? back to <code>/scrumban:propose</code></span>${ARROW}
+        <div class="stack">${cmdBtn("agile:retro")}${gate("You confirm Sprint Review")}${cmdBtn("sprint-close")}</div>
+      </div>
+    </div>
+
+    <div class="flow-row">
+      <div class="row-label"><div class="step">Anytime</div><h3>Additional commands</h3><div class="sub">Inspect, adjust, forecast</div></div>
+      <div class="chain">
+        ${["agile:standup", "scrumban:status", "scrumban:move", "scrumban:forecast", "scrumban:board", "pause", "triage:issue"].map(cmdBtn).join("")}
+      </div>
+    </div>`;
+
+  const tip = document.getElementById("cmdTip");
+  const showTip = (btn) => {
+    const c = CMDS[btn.dataset.cmd];
+    tip.innerHTML = `<div class="t">${esc(c.syntax)}</div>${esc(c.short)}`;
+    tip.style.display = "block";
+    const r = btn.getBoundingClientRect();
+    const left = Math.min(r.left, window.innerWidth - tip.offsetWidth - 8);
+    const below = r.bottom + 6 + tip.offsetHeight < window.innerHeight;
+    tip.style.left = Math.max(8, left) + "px";
+    tip.style.top = (below ? r.bottom + 6 : r.top - tip.offsetHeight - 6) + "px";
+  };
+  const hideTip = () => { tip.style.display = "none"; };
+  el.querySelectorAll(".cmd").forEach(btn => {
+    btn.addEventListener("mouseenter", () => showTip(btn));
+    btn.addEventListener("focus", () => showTip(btn));
+    btn.addEventListener("mouseleave", hideTip);
+    btn.addEventListener("blur", hideTip);
+    btn.addEventListener("click", () => { hideTip(); openCmdPanel(btn.dataset.cmd); });
+  });
+}
+
+function openCmdPanel(key) {
+  const c = CMDS[key];
+  const backdrop = document.getElementById("drawerBackdrop");
+  const drawer = document.getElementById("drawerContent");
+  const kindLbl = { agile: "agile plugin", scrumban: "scrumban plugin", triage: "triage plugin", cli: "terminal CLI" }[c.kind];
+  drawer.innerHTML = `
+    <div class="drawer-head">
+      <div>
+        <strong style="font-size:16px;font-family:var(--mono);">${esc(cmdLabel(key))}</strong>
+        <div class="sub">${esc(c.stage)} | ${esc(kindLbl)}${c.human ? " | typed by you only" : ""}</div>
+      </div>
+      <button id="closeDrawerBtn" type="button">Close</button>
+    </div>
+    <p>${esc(c.short)}</p>
+    <pre>${esc(c.syntax)}</pre>
+    ${c.gate ? `<div class="panel-sec"><span class="gate">${esc(c.gate)}</span></div>` : ""}
+    <div class="panel-sec"><h4>What it does</h4><ol>${c.does.map(d => `<li>${esc(d)}</li>`).join("")}</ol></div>
+    ${c.alts ? `<div class="panel-sec"><h4>Alternatives</h4><p>${esc(c.alts)}</p></div>` : ""}
+    ${c.next ? `<div class="panel-sec"><h4>Next</h4><p><code>${esc(c.next)}</code></p></div>` : ""}`;
+  backdrop.classList.add("open");
+  document.getElementById("closeDrawerBtn").addEventListener("click", () => backdrop.classList.remove("open"));
+  document.getElementById("closeDrawerBtn").focus();
+}
+
+let flowRendered = false;
+
+function renderAll() {
+  const onFlow = activeTab === "flow";
+  document.getElementById("boardView").style.display = activeTab === "board" ? "grid" : "none";
+  document.getElementById("calibrationView").style.display = activeTab === "calibration" ? "block" : "none";
+  document.getElementById("flowView").style.display = onFlow ? "flex" : "none";
+  if (onFlow) {
+    // Static content: render once so auto-refresh never interrupts hover or the open panel.
+    if (!flowRendered) { renderFlow(); flowRendered = true; }
+  }
+  if (!state) return;
+  document.getElementById("statusLine").textContent =
+    `Global registry: ${state.global_dir} | Updated ${state.generated_at}`;
+  renderSummary();
+  renderProjectsBar();
+  if (onFlow) return;
+  if (activeTab === "board") renderBoard(); else renderCalibration();
+}
+
+async function refresh() {
+  try {
+    const res = await fetch("/api/portfolio");
+    state = await res.json();
+    renderAll();
+  } catch (e) {
+    document.getElementById("statusLine").textContent = "Disconnected: " + e.message;
+  }
+}
+
+document.getElementById("refreshBtn").addEventListener("click", refresh);
+document.getElementById("autoBtn").addEventListener("click", (e) => {
+  autoRefresh = !autoRefresh;
+  e.target.textContent = "Auto-Refresh: " + (autoRefresh ? "ON" : "OFF");
+  e.target.classList.toggle("active", autoRefresh);
+});
+const TABS = { board: "tabBoard", calibration: "tabCalibration", flow: "tabFlow" };
+for (const [tab, id] of Object.entries(TABS)) {
+  document.getElementById(id).addEventListener("click", () => {
+    activeTab = tab;
+    for (const otherId of Object.values(TABS)) {
+      document.getElementById(otherId).classList.toggle("active", otherId === id);
+    }
+    renderAll();
+  });
+}
+document.getElementById("drawerBackdrop").addEventListener("click", (e) => {
+  if (e.target.id === "drawerBackdrop") e.target.classList.remove("open");
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") document.getElementById("drawerBackdrop").classList.remove("open");
+});
+
+refresh();
+setInterval(() => { if (autoRefresh) refresh(); }, 8000);
+</script>
+</body>
+</html>

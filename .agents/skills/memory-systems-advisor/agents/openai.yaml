@@ -1,0 +1,6 @@
+interface:
+  display_name: "Agent Memory Systems Advisor"
+  short_description: "Select, architect, and configure MemSearch and Honcho memory systems for coding and assistant agents"
+  default_prompt: "Use $memory-systems-advisor to diagnose, select, and configure MemSearch or Honcho memory for this agent harness."
+policy:
+  allow_implicit_invocation: true

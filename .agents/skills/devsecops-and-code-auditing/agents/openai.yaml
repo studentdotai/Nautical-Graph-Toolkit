@@ -1,0 +1,6 @@
+interface:
+  display_name: "DevSecOps & Code Auditing"
+  short_description: "Differential PR security reviews, Semgrep/Bandit SAST, supply-chain audits, and CI/CD hardening"
+  default_prompt: "Use $devsecops-and-code-auditing to perform a differential security review, run SAST and dependency audits, or harden GitHub Actions workflows."
+policy:
+  allow_implicit_invocation: true

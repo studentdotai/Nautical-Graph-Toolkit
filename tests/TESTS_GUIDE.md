@@ -2,109 +2,193 @@
 
 ## Structure
 
-- `tests/core/` - Unit tests for core modules (mocked dependencies)
-- `tests/core__real_data/` - Integration tests requiring real S-57 data
-- `tests/utils/` - Unit tests for utility modules
+| Directory | Marker (automatic) | Contents |
+|---|---|---|
+| `tests/core/` | `unit` | Core modules, mocked dependencies |
+| `tests/utils/` | `unit` | Utility modules, the test safety rules and the test selection |
+| `tests/core_integ/` | `integration` | Real S-57 data and PostGIS |
+
+Markers come from the directory (`tests/conftest.py`), so new tests do not need
+`@pytest.mark.unit` or `@pytest.mark.integration`.
 
 ## Running Tests
 
 ```bash
-# Run all tests
+# Unit tests only, in random order. This is safe: no database is used.
 pytest
+pytest -n auto                          # in parallel
 
-# Run only unit tests
-pytest -m unit
+# Repeat a failure that depends on the order
+pytest -p randomly --randomly-seed=<seed printed in the header>
 
-# Run only integration tests
-pytest -m integration
+# Integration tests: one at a time, in a fixed order
+pytest -m integration -p no:randomly tests/core_integ
 
-# Run with coverage
-pytest --cov=nautical_graph_toolkit --cov-report=html
+# Coverage of the unit tests (settings are in pytest.ini)
+pytest -n auto --cov
+pytest -n auto --cov --cov-report=html:output/htmlcov
 ```
 
-## Requirements
+Naming a folder is not enough to run integration tests: `-m integration` is always needed.
+Other marker options, such as `-m "not slow"`, do not add them either.
 
-Integration tests require:
-- S-57 data in `data/ENC_ROOT/`
-- PostGIS database (optional, tests can be skipped)
-- Environment variables in `.env` file
+## Integration Tests
 
-## Test Organization
+They use the database in `.env` and the files named in `config/test_config.yml`.
+A test skips, and says why, when the database or a file is missing.
 
-### Unit Tests (55 tests, ~0.7 seconds)
+### Prepare the data (once)
 
-Located in `tests/core/` and `tests/utils/`, these tests use pure Python logic without external dependencies and run quickly without requiring external resources.
+All commands run from the project folder in the `nautical` environment, with `DB_*` set in `.env`.
 
-#### Core Module Tests
-- **`tests/core/test_graph_config_manager.py`** (13 tests)
-  - Tests YAML configuration loading, nested value access, value setting
-  - Covers: GraphConfigManager initialization, get/set operations, error handling
-  - No GDAL, database, or real data required
+1. Unpack the charts. Both archives are in the repository (`7z x <archive> -o<folder>` works as well):
 
-#### Utility Module Tests
-- **`tests/utils/test_s57_classifier.py`** (36 tests, 7 test classes)
-  - Tests S-57 navigation classification system
-  - Covers: NavClass enum, classification retrieval, traversability, cost factors, boundary conditions
-  - Tests 100+ different S-57 object types for correctness
+   ```bash
+   mkdir -p data/test_files/ENC_SET_TEST data/test_files/ENC_UPDATE_TEST
+   bsdtar xf data/ENC_SF_LA_SET.7z --strip-components 1 -C data/test_files/ENC_SET_TEST
+   bsdtar xf data/ENC_ROOT_UPDATE_SET.7z -C data/test_files/ENC_UPDATE_TEST
+   ```
 
-- **`tests/utils/test_s57_utils.py`** (6 tests)
-  - Tests S-57 attribute/object/property data loading
-  - Covers: DataFrame validation, content verification
-  - Pure CSV/DataFrame operations, no GDAL required
+2. Import the 47 charts into PostGIS and into a GeoPackage. Skip this if `enc_west` and `data/enc_west.gpkg`
+   already hold these charts; step 3 checks it.
 
-**Quick Check**: `pytest -m unit -v` (all 55 tests pass in <1 second)
+   ```bash
+   python scripts/import_s57.py --mode advanced --input-path data/test_files/ENC_SET_TEST --output-format postgis --schema enc_west
+   python scripts/import_s57.py --mode advanced --input-path data/test_files/ENC_SET_TEST --output-format gpkg --output-dir data --schema enc_west
+   ```
 
-### Integration Tests (Real S-57 Data)
+3. Check that nothing is missing. This changes nothing:
 
-Located in `tests/core__real_data/`, these tests require actual S-57 ENC files and validate the complete conversion pipeline.
+   ```bash
+   python scripts/check_test_graphs.py prerequisites
+   ```
 
-- **`test_enc_factory.py`** (1 test with pytest fixtures) ✅ **PASSING**
-  - ENCDataFactory cross-backend validation (PostGIS, GeoPackage, SpatiaLite)
-  - Data normalization and schema consistency testing
-  - Feature count and attribute verification across backends
-  - Execution time: ~50 seconds per layer
+4. Build the test graphs. This takes about 6 minutes and needs 3 GB of free disk space:
 
-- **`real_test_s57_converter.py`** - S-57 conversion validation (manual execution, not pytest)
-- **`deep_test_s57_workflow.py`** - End-to-end workflow validation (CLI tool, not pytest)
+   ```bash
+   bash scripts/build_test_graphs.sh
+   ```
 
-**Quick Integration Test**: `pytest tests/core__real_data/test_enc_factory.py -v` (requires real S-57 data)
+   Repeat it after a change that affects graphs or weights. It can be run at any time, also after a failed
+   run, and replaces only its own files and schemas. If a step fails, it names the log.
 
-Requirements:
-- Real S-57 .000 files in `data/ENC_ROOT/`
-- GDAL 3.10.3+ installed
-- (Optional) PostGIS database for multi-backend testing
+| Result of step 4 | Nodes | Edges | GeoPackage | Tables in `ngt_source_graph_test` |
+| :--- | :-: | :-: | :--- | :--- |
+| Undirected | 12,461 | 48,516 | `data/test_files/fine_graph_test_graph.gpkg` | `fine_graph_test_graph_nodes`, `_edges` |
+| Weighted, `weights` | 12,461 | 97,032 | `data/compare_graphs/test_graph_directed_mem_v22w.gpkg` | `test_graph_directed_postgis_v22w_nodes`, `_edges` |
+| Weighted, `weights_open` | 12,461 | 97,032 | `data/compare_graphs/test_graph_directed_mem_v22o.gpkg` | `test_graph_directed_postgis_v22o_nodes`, `_edges` |
 
-## Running Specific Test Suites
+The build ends with a comparison of the weighted graphs, for information only. It always shows `[FAIL] schema` and
+`[WARN] dtypes`; both are mistakes in `compare_graphs.py` (`STORY-112`).
+
+The build stops if the charts changed since the last build, because an earlier run could be the cause. If you
+changed them yourself, run `python scripts/check_test_graphs.py prepare --accept-changes` once and build again.
+
+### Check a release
 
 ```bash
-# All unit tests
-pytest -m unit -v
-
-# GraphConfigManager tests only
-pytest tests/core/test_graph_config_manager.py -v
-
-# S57Classifier tests only (36 tests organized in 7 classes)
-pytest tests/utils/test_s57_classifier.py -v
-
-# Specific test class (e.g., traversability tests)
-pytest tests/utils/test_s57_classifier.py::TestTraversability -v
-
-# S57Utils tests only
-pytest tests/utils/test_s57_utils.py -v
-
-# All integration tests (requires real S-57 data)
-pytest tests/core__real_data/ -v
+mkdir -p output
+set -o pipefail
+pytest -m integration -p no:randomly --basetemp=output/pytest-tmp tests/core_integ 2>&1 | tee output/release-check.txt
 ```
 
-## Pytest Markers
+On 2026-12-21 it ran 277 tests in 37 minutes: 267 passed, 8 skipped and 2 failed as expected (`xfailed`).
+The database used at most 4.6 GB. Attach `output/release-check.txt` to the release.
 
-Tests are marked with the following markers for selective execution:
+- All tests must pass. The only allowed skips are listed at the end of the output and concern checks that do
+  not apply to one variant. A skip that names missing data or a missing database means the check is not complete.
+- A PostGIS query that fails makes its test fail.
+- Before and after the run, the content of all schemas named in `config/workflow_config.yml` and
+  `config/test_config.yml` is compared. If it differs, the run ends with an error that names the tables. Do
+  not use these schemas for other work during a run, because that counts as a difference too.
+- Do not start two runs at the same time: they would use the same schema names. Do not use `-n`: parallel
+  tests can use up the memory of the database, and PostgreSQL then stops.
+- After an interrupted run, just start again. Leftover test schemas are replaced.
 
-- `@pytest.mark.unit` - Fast unit tests with mocked dependencies (55 tests, <1 second)
-- `@pytest.mark.integration` - Integration tests requiring real data (5-15 minutes)
-- `@pytest.mark.slow` - Tests that take significant time to complete
+### Known differences between the backends
+
+They are far below the 2% that the tests allow (5% for rings around land):
+
+- 154 of 97,032 edges have another final weight, because they are placed in another coastal zone.
+- 16 edges have another sounding depth, or a depth in only one backend.
+- `source_id` and `target_id` are empty on reverse edges in PostGIS (`STORY-113`), and layer names are missing
+  in `wt_static_sources` there (`STORY-114`).
+- The summary of `WeightsOpen` on PostGIS counts too many blocked edges and has no `max_penalty` (`STORY-116`). Two
+  tests are therefore shown as `xfailed`. They fail as soon as the defect is fixed; then remove their mark.
+
+### Test files
+
+| File | What it checks |
+| :--- | :--- |
+| `test_s57_converter.py` | Conversion per chart and per layer, to GeoPackage and PostGIS |
+| `test_deep_s57_converter.py` | Import, comparison and chart updates in all three formats |
+| `test_enc_factory.py` | Every chart layer has the same content in all three formats |
+| `test_convert_to_directed_real.py` | Undirected to directed graph |
+| `test_enrich_features_cross_backend.py` | Chart features on edges |
+| `test_static_weights_cross_backend.py`, `test_directional_weights_cross_backend.py`, `test_dynamic_weights_cross_backend.py` | The three kinds of weights in all backends |
+| `test_buffer_methods.py`, `test_buffer_geometry_utils.py`, `test_buffer_land_geometry_utils.py` | Buffers around features and land |
+| `test_bearing_cross_backend.py` | Bearings of edges |
+| `test_working_schema_check_postgis.py` | The check of the working schemas notices changes |
+| `test_chart_attributes_postgis.py`, `test_weights_workflow_sessions_postgis.py` | List attributes, and other database sessions during weighting |
+
+### PostGIS test schemas
+
+New integration tests must create schemas only through the `pg_test_schema("<base>")` fixture
+(or `pg_session_schema` for a whole session). The rules are in `tests/_pg_safety.py`:
+
+- Names have the form `<base>_<worker>_test`, for example `ports_main_test`. Any other ending, a system
+  schema, a schema named in `workflow_config.yml` or `test_config.yml`, or a name over 63 characters is refused.
+- A name can be used by only one fixture at a time.
+- New schemas are tagged with the comment `ngt-pytest`. Cleanup drops only tagged schemas.
+- An existing schema without the tag is never reused or dropped. Convert charts with `overwrite=False` into a schema
+  from the fixture; `overwrite=True` recreates it without the tag.
+- `--keep-test-schemas` or `KEEP_TEST_OUTPUT=1` keeps the schemas for inspection.
 
 ## Unit Test Details
+
+### Real chart snapshots (after an upgrade)
+
+Some unit tests compare today's results with recorded data from two NOAA charts of the Golden Gate, in
+`tests/data/snapshots/` (its `README.md` describes each file). They need no database:
+
+| Test file | What it compares |
+|---|---|
+| `core/test_s57_gdal_contract.py` | Reading, converting and updating the original charts |
+| `core/test_enc_factory_snapshot.py` | Reading layers from a converted chart |
+| `core/test_weight_calculator_snapshot.py` | Edge weights of a real run |
+| `core/test_pathfinding_snapshot.py`, `core/test_route_direction.py` | Route search, and that it follows edge direction |
+| `core/test_forced_route_and_mask_snapshot.py` | Routes through waypoints, land and channel mask, rounded corners |
+| `core/test_route_io_snapshot.py`, `core/test_route_export.py` | Saving a route to GeoPackage, GeoJSON and CSV |
+| `core/test_export_debug_gpkg_snapshot.py` | Debug GeoPackage of the three search passes |
+| `utils/test_geometry_utils_snapshot.py` | Buffers and route slices |
+| `core/test_snapshot_integrity.py` | File hashes, chart counts made without GDAL, one weight calculated by hand |
+
+If one fails after an upgrade of GDAL, Python or a library:
+
+1. "Snapshot file does not match" or "is missing" means the file is damaged. Restore it from git.
+2. Otherwise the upgrade changed a result. Read the library's release notes and decide whether the new result is right.
+3. If it is wrong, do not upgrade yet, or fix the code. If it is right, change the expected value in the same
+   commit and say why. Never replace snapshot files just to make a test pass.
+
+### Weights: which step failed?
+
+`tests/core/weights/` has one file per step. If a step stops working, its file fails:
+
+| Failing file | Step |
+|---|---|
+| `test_base_weights.py` | Loading the configuration and its layer list, tier rules, checks of vessel and environment values |
+| `test_enrichment.py` | Chart features on edges |
+| `test_static_weights.py` | Static blocking, penalty and bonus; buffers |
+| `test_dynamic_weights.py` | Dynamic weights and smooth mode |
+| `test_zone_penalties.py` | Penalties for zones around land |
+| `test_weights_open.py` | Extra columns of `WeightsOpen` |
+| `test_postgis_table_manager.py` | SQL for temporary PostGIS tables (no database needed) |
+
+Files whose tests use the result of that step can fail too. If several files fail, start with the first one in
+this list: `test_base_weights.py`, `test_static_weights.py`, `test_dynamic_weights.py`, then the others.
+
+A wrong or missing value in `graph_config.yml` can also fail the file of the step that uses it, for example
+`test_zone_penalties.py` for the zone penalties.
 
 ### GraphConfigManager (13 tests)
 - Configuration file loading and validation
@@ -128,44 +212,3 @@ Tests are marked with the following markers for selective execution:
 - Objects DataFrame loading and validation
 - Properties DataFrame loading and validation
 - Content verification (not empty, required columns)
-
-## Integration Test Details
-
-### ENCDataFactory Cross-Backend Testing (`test_enc_factory.py`)
-
-This test validates that ENCDataFactory produces consistent GeoDataFrames across all storage backends.
-
-**Test Structure:**
-- Uses pytest fixtures with `scope="module"` for efficient resource management
-- Creates three data sources once: PostGIS, GeoPackage (GPKG), and SpatiaLite
-- Tests each layer by comparing attributes and schema across all backends
-
-**Backend Normalization Strategy:**
-1. **Column Filtering** - Removes backend-specific and problematic columns:
-   - Always exclude: `geometry` (spatial data not relevant for comparison)
-   - PostGIS only: `ogc_fid` (system column)
-   - Fiona problematic: fields that fiona engine skips (e.g., `ffpt_rind`, `name_rcnm`, `name_rcid`, `ornt`, `usag`, `mask`)
-
-2. **Data Type Normalization** - Standardizes numeric types across backends:
-   - All integer types (int8, int16, int32, int64, Int8, Int16, Int32, Int64) → `Int64` (nullable)
-   - All float types (float16, float32, float64) → `float64`
-   - Object types → safe string representation (handles numpy arrays, lists, etc.)
-
-3. **Comparison** - Uses `pandas.testing.assert_frame_equal()` with normalized data
-
-**Example Execution:**
-```bash
-# Run with real S-57 data
-pytest tests/core__real_data/test_enc_factory.py -v
-
-# Run with detailed output
-pytest tests/core__real_data/test_enc_factory.py -v -s
-
-# Run with debug logging
-pytest tests/core__real_data/test_enc_factory.py -v --log-cli-level=DEBUG
-```
-
-**Requirements:**
-- Real S-57 .000 files in `data/ENC_ROOT/`
-- GDAL 3.10.3+ installed
-- PostGIS database configured (see `src/nautical_graph_toolkit/data/.env` for connection details)

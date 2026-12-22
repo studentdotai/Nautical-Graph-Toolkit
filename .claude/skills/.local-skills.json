@@ -1,0 +1,15 @@
+{
+  "_comment": "Provenance of project-local skills. Kept separate from .agent-skills-vn.json on purpose: install_skills.py --sync prunes any skill listed in its own manifest that is absent from the library, so local skills must never be listed there.",
+  "skills": {
+    "backend-optimization": {"origin": "local"},
+    "context7-usage": {"origin": "local"},
+    "dev-env-setup": {"origin": "local"},
+    "environment-setup": {"origin": "local"},
+    "gdal-s57-setup": {"origin": "local"},
+    "graph-routing": {"origin": "local"},
+    "integration-tests": {"origin": "local"},
+    "mock-gdal": {"origin": "local"},
+    "postgis-setup": {"origin": "local"},
+    "s57-import": {"origin": "local"}
+  }
+}

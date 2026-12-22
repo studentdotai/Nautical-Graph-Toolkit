@@ -42,23 +42,23 @@ class BenchmarkLoader:
         """Get default benchmark output directory.
 
         Detects the appropriate output directory based on context:
-        1. If running from notebook (docs/notebooks/): use cwd/output
-        2. Otherwise: use project_root/docs/notebooks/output
+        1. If running from notebook (documentation/notebooks/): use cwd/output
+        2. Otherwise: use project_root/documentation/notebooks/output
 
         Returns:
             Path to the benchmark output directory.
         """
-        # Check if we're running from docs/notebooks/
+        # Check if we're running from documentation/notebooks/
         cwd = Path.cwd()
-        if 'docs' in cwd.parts and 'notebooks' in cwd.parts:
+        if 'documentation' in cwd.parts and 'notebooks' in cwd.parts:
             # Running from notebook directory
             return cwd / 'output'
 
-        # Otherwise, try to find project root and navigate to docs/notebooks/output
+        # Otherwise, try to find project root and navigate to documentation/notebooks/output
         current = cwd
         for _ in range(5):  # Search up to 5 levels up
             if (current / 'src' / 'nautical_graph_toolkit').exists():
-                return current / 'docs' / 'notebooks' / 'output'
+                return current / 'documentation' / 'notebooks' / 'output'
             current = current.parent
 
         # Fallback to cwd/output

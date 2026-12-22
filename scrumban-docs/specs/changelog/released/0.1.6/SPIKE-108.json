@@ -1,0 +1,33 @@
+{
+  "story_id": "SPIKE-108",
+  "title": "Generate matching test graphs",
+  "sprint_id": "SPRINT-01",
+  "parent_prd": "PRD-2026-001",
+  "class_of_service": "standard",
+  "complexity": "medium",
+  "surfaces": [
+    "backend",
+    "infra"
+  ],
+  "capabilities": [
+    "test-graphs"
+  ],
+  "why": "The integration tests need `fine_graph_test_graph.gpkg`, the same graph in PostGIS, and weighted graphs in `data/compare_graphs/`. None of them exists here, and no document says how to make them. STORY-108 cannot start without them.",
+  "what_changes": [
+    "**ADDED**: `recipe.md`, its workflow settings, and scripts that build the graphs and check prerequisites and results, all in the card folder",
+    "**ADDED**: the generated graphs, which git ignores",
+    "**MODIFIED**: the STORY-108 backlog entry gets the results and the open points from STORY-102",
+    "**ADDED**: five backlog stories for defects found: STORY-110 to STORY-114"
+  ],
+  "requirements": {
+    "test-graphs": {
+      "added": [
+        "Generate matching test graphs"
+      ]
+    }
+  },
+  "lessons": [],
+  "git_branch": "story/SPIKE-108",
+  "archive_folder": "2026-12-20-SPIKE-108",
+  "archived_at": "2026-12-20T15:01:08Z"
+}

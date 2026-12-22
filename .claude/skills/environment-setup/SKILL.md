@@ -545,6 +545,6 @@ docker rmi nautical-toolkit postgis/postgis:16-3.4
 
 ## Cross-References
 
-- **Project Overview**: `/dev/rules/CLAUDE.md`
-- **Development Workflow**: `/dev/rules/WORKFLOW.md`
-- **Code Standards**: `/dev/rules/CODE_STANDARDS.md`
+- **Project Overview**: `/dev/rules-local/CLAUDE.md`
+- **Development Workflow**: `/dev/rules-local/WORKFLOW.md`
+- **Code Standards**: `/dev/rules-local/CODE_STANDARDS.md`

@@ -1,0 +1,6 @@
+interface:
+  display_name: "LLM, RAG & Agent Security"
+  short_description: "Secure RAG pipelines, prompts, model output, agent tools, vector stores and model loading"
+  default_prompt: "Use $llm-rag-security to review this RAG or agent pipeline against the OWASP Top 10 for LLM Applications."
+policy:
+  allow_implicit_invocation: true

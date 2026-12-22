@@ -1,0 +1,14 @@
+{"ts": "2026-12-21T16:23:26Z", "event": "propose", "to": "backlog"}
+{"ts": "2026-12-21T16:33:42Z", "event": "update_meta", "complexity": "medium", "surfaces": ["backend", "database", "infra"], "cos": "standard"}
+{"ts": "2026-12-21T16:38:15Z", "event": "update_meta", "complexity": "medium", "surfaces": ["backend", "database", "infra"], "cos": "standard"}
+{"ts": "2026-12-21T17:06:30Z", "event": "update_meta", "complexity": "medium", "surfaces": ["backend", "database", "infra"], "cos": "standard"}
+{"ts": "2026-12-21T17:15:21Z", "event": "move", "from": "backlog", "to": "ready", "round": 1}
+{"ts": "2026-12-21T17:16:22Z", "event": "move", "from": "ready", "to": "dev_doing", "round": 1}
+{"ts": "2026-12-21T21:34:13Z", "event": "move", "from": "dev_doing", "to": "dev_audit", "round": 1}
+{"ts": "2026-12-21T21:43:56Z", "event": "move", "from": "dev_audit", "to": "dev_doing", "round": 2}
+{"ts": "2026-12-21T22:01:56Z", "event": "move", "from": "dev_doing", "to": "dev_audit", "round": 2}
+{"ts": "2026-12-21T22:06:02Z", "event": "move", "from": "dev_audit", "to": "dev_done", "round": 2}
+{"ts": "2026-12-21T22:06:02Z", "event": "move", "from": "dev_done", "to": "human_review", "round": 2}
+{"ts": "2026-12-21T22:22:18Z", "event": "approve_review", "approver": "Viktor Kolbasov", "fingerprint": "0850e059d8d25dae", "round": 2, "mode": "via-agent", "via_agent": true}
+{"ts": "2026-12-21T22:22:32Z", "event": "move", "from": "human_review", "to": "verification", "round": 2}
+{"ts": "2026-12-21T22:24:51Z", "event": "archive", "from": "verification", "to": "done"}

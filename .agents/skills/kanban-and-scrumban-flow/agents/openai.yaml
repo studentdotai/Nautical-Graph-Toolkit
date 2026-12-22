@@ -1,0 +1,6 @@
+interface:
+  display_name: "Kanban & Hybrid Scrumban Flow"
+  short_description: "WIP limits, Little's Law, Spec-Driven Kanban Deltas, and /scrumban:propose /dev /ship"
+  default_prompt: "Use $kanban-and-scrumban-flow (/scrumban:propose, /scrumban:dev, /scrumban:ship, /scrumban:rework, /scrumban:status) to orchestrate Kanban pull flow, enforce WIP limits, and manage per-card living spec deltas."
+policy:
+  allow_implicit_invocation: true

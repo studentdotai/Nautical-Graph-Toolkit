@@ -4045,7 +4045,7 @@ class EdgeCleaner:
             data_factory (ENCDataFactory): An initialized factory for accessing ENC data.
         """
         self.factory = data_factory
-        self.performance = PerformanceTracker()
+        self.performance = PerformanceMetrics()
 
     def create_land_mask_from_fine_grid(self, route_buffer: Polygon, enc_names: List[str],
                                       route_schema_name: str = "routes",

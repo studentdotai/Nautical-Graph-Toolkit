@@ -82,31 +82,34 @@ class TestBuildRingZones:
         assert len(rings) == 1
         assert not rings[0]["geometry"].is_empty
 
-    def test_simplify_reduces_vertices(self):
-        """simplify_tolerance should reduce ring geometry vertex count."""
-        # Create a detailed polygon with many vertices
+    def test_simplify_reduces_vertices(self, configured_simplify_tolerance):
+        """The configured simplify_tolerance (workflow_config.yml) reduces ring vertex count."""
         import math
-        coords = [(10.0 + 0.05 * math.cos(a / 100 * 2 * math.pi),
-                    1.0 + 0.05 * math.sin(a / 100 * 2 * math.pi))
-                   for a in range(100)]
+
+        import shapely
+
+        # Jagged 400-vertex "coastline": the radius zig-zags by a quarter of the configured
+        # tolerance — detail that simplification must remove, whatever the configured value.
+        jag = configured_simplify_tolerance / 4
+        coords = [
+            (10.0 + (0.05 + jag * (-1) ** k) * math.cos(k / 400 * 2 * math.pi),
+             1.0 + (0.05 + jag * (-1) ** k) * math.sin(k / 400 * 2 * math.pi))
+            for k in range(400)
+        ]
         detailed_poly = Polygon(coords)
 
         rings_no_simplify = Buffer.build_ring_zones_gpkg(
             detailed_poly, zone_distances_nm=[3.0], simplify_tolerance=0.0
         )
         rings_simplified = Buffer.build_ring_zones_gpkg(
-            detailed_poly, zone_distances_nm=[3.0], simplify_tolerance=0.0005
+            detailed_poly, zone_distances_nm=[3.0], simplify_tolerance=configured_simplify_tolerance
         )
-        # Simplified ring should have fewer or equal vertices
-        verts_no = sum(
-            len(g.geoms) if hasattr(g, 'geoms') else 1
-            for g in [rings_no_simplify[0]["geometry"]]
+        verts_no = shapely.get_num_coordinates(rings_no_simplify[0]["geometry"])
+        verts_yes = shapely.get_num_coordinates(rings_simplified[0]["geometry"])
+        assert verts_yes < verts_no, (
+            f"simplify_tolerance={configured_simplify_tolerance} did not reduce vertices: "
+            f"{verts_yes} (simplified) vs {verts_no} (unsimplified)"
         )
-        verts_yes = sum(
-            len(g.geoms) if hasattr(g, 'geoms') else 1
-            for g in [rings_simplified[0]["geometry"]]
-        )
-        assert verts_yes <= verts_no
 
     def test_simplify_zero_skips(self, land_square):
         """simplify_tolerance=0.0 should not alter land geometry."""
@@ -213,11 +216,18 @@ class TestBuildRingZonesPostgis:
         assert '"test_graph_land_grid"' in sql
         assert '"grid"' in sql
 
-    def test_simplify_appears_in_sql(self):
-        """Default simplify_tolerance should inject ST_SimplifyPreserveTopology."""
-        sql = Buffer.build_ring_zones_postgis("land_grid", "grid")
+    def test_simplify_appears_in_sql(self, configured_simplify_tolerance):
+        """Configured simplify_tolerance should inject ST_SimplifyPreserveTopology."""
+        sql = Buffer.build_ring_zones_postgis(
+            "land_grid", "grid", simplify_tolerance=configured_simplify_tolerance
+        )
         assert "ST_SimplifyPreserveTopology" in sql
-        assert "0.0005" in sql
+        assert str(configured_simplify_tolerance) in sql
+
+    def test_default_simplify_tolerance(self):
+        """Without an argument, the default tolerance of 0.0001 degrees is applied."""
+        sql = Buffer.build_ring_zones_postgis("land_grid", "grid")
+        assert 'ST_SimplifyPreserveTopology("geometry", 0.0001)' in sql
 
     def test_simplify_disabled_with_zero(self):
         """simplify_tolerance=0.0 should use plain ST_Union without simplification."""

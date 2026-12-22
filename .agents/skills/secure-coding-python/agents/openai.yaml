@@ -1,0 +1,6 @@
+interface:
+  display_name: "Secure Coding: Python"
+  short_description: "Harden Python code that handles untrusted files, archives, URLs, subprocesses and secrets"
+  default_prompt: "Use $secure-coding-python to find and fix unsafe file, archive, parser, subprocess and secret handling in this Python code."
+policy:
+  allow_implicit_invocation: true
