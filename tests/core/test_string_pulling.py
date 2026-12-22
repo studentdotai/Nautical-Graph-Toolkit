@@ -69,8 +69,9 @@ class TestBuildObstacleSpace:
                    geom=LineString([(0.01, 0.005), (0.01, -0.005)]).__geo_interface__)
         sp = _smooth_with_graph(G, sp_buffer_nm=0.1)
         obstacle_tree, obstacle_geoms, _ = sp._build_obstacle_space(path)
-        assert len(obstacle_geoms) > 0
+        assert len(obstacle_geoms) == 1, "exactly the one blocking edge is an obstacle"
         assert obstacle_tree is not None
+        assert obstacle_geoms[0].intersects(LineString([(0.01, 0.005), (0.01, -0.005)]))
 
     def test_penalty_edges_excluded_from_obstacles(self):
         path = [(0, 0), (0.02, 0)]
@@ -96,6 +97,7 @@ class TestBuildObstacleSpace:
         _, _, buf_poly = sp._build_obstacle_space(path)
         assert buf_poly is not None
         assert buf_poly.area > 0
+        assert buf_poly.contains(LineString(path)), "SP buffer must enclose the path it buffers"
 
 
 # ---------------------------------------------------------------------------
@@ -232,8 +234,10 @@ class TestAstarMaritimeSmoothE2E:
         G = _build_graph(coords)
         sp = AstarMaritimeSmooth(G, sp_buffer_nm=0.05)
         result = sp.compute_route_maritime_smooth(Point(0, 0), Point(0.09, 0))
-        assert result is not None
         assert isinstance(result, LineString)
+        assert result.coords[0] == pytest.approx((0.0, 0.0))
+        assert result.coords[-1] == pytest.approx((0.09, 0.0))
+        assert result.length == pytest.approx(0.09, abs=1e-9), "straight corridor → straight line"
 
     def test_metrics_include_sp_fields(self):
         coords = [(i * 0.01, 0) for i in range(10)]
@@ -241,10 +245,10 @@ class TestAstarMaritimeSmoothE2E:
         sp = AstarMaritimeSmooth(G, sp_buffer_nm=0.05)
         sp.compute_route_maritime_smooth(Point(0, 0), Point(0.09, 0))
         metrics = sp.get_maritime_metrics()
-        assert metrics is not None
-        assert 'sp_original_nodes' in metrics
-        assert 'sp_smoothed_nodes' in metrics
-        assert 'sp_reduction_pct' in metrics
+        # 10 collinear nodes string-pull down to start + end
+        assert metrics['sp_original_nodes'] == 10
+        assert metrics['sp_smoothed_nodes'] == 2
+        assert metrics['sp_reduction_pct'] == pytest.approx(80.0)
 
     def test_pass_used_is_pass3(self):
         coords = [(i * 0.01, 0) for i in range(10)]
@@ -268,8 +272,11 @@ class TestAstarMaritimeSmoothE2E:
         sp = AstarMaritimeSmooth(G, sp_buffer_nm=0.05)
         sp.compute_route_maritime_smooth(Point(0, 0), Point(0.09, 0))
         meta = sp.get_shortcut_metadata()
-        assert meta is not None
-        assert len(meta) > 0
+        assert len(meta) == 1, "one straight segment after string-pulling"
+        assert meta[0]['is_shortcut'] is True
+        assert meta[0]['start'] == pytest.approx((0.0, 0.0))
+        assert meta[0]['end'] == pytest.approx((0.09, 0.0))
+        assert meta[0]['distance_nm'] == pytest.approx(0.09 * 60, rel=1e-2)  # 1° ≈ 60 NM at equator
 
 
 # ---------------------------------------------------------------------------
@@ -290,7 +297,8 @@ class TestDetailedRouteIntegration:
         assert result is not None
         route_geom, dist = result
         assert isinstance(route_geom, LineString)
-        assert dist > 0
+        assert route_geom.coords[-1] == pytest.approx((0.09, 0.0))
+        assert dist == pytest.approx(0.09 * 60, rel=1e-2)  # 1° ≈ 60 NM at equator
 
     def test_detailed_route_includes_shortcut_metadata(self):
         coords = [(i * 0.01, 0) for i in range(10)]
@@ -302,7 +310,8 @@ class TestDetailedRouteIntegration:
             sp_buffer_nm=0.05,
         )
         assert result is not None
-        assert 'shortcut_metadata' in result
+        assert len(result['shortcut_metadata']) == 1
+        assert result['total_distance_nm'] == pytest.approx(0.09 * 60, rel=1e-2)
 
     def test_pipeline_with_fillet_smoothing(self):
         coords = [(i * 0.01, 0) for i in range(10)]
@@ -315,4 +324,5 @@ class TestDetailedRouteIntegration:
             sp_buffer_nm=0.05,
         )
         assert result is not None
-        assert 'shortcut_metadata' in result
+        assert len(result['shortcut_metadata']) == 1
+        assert result['total_distance_nm'] == pytest.approx(0.09 * 60, rel=1e-2)

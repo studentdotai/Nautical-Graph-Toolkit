@@ -1,0 +1,6 @@
+interface:
+  display_name: "Backlog & INVEST User Stories"
+  short_description: "2D story mapping, vertical slicing, 4-Q Gherkin ACs, RICE/WSJF, and /agile:backlog"
+  default_prompt: "Use $backlog-and-user-stories (/agile:backlog, /agile:map, or /agile:stories) to slice this initiative into a 2D story map, write INVEST user stories with 4-quadrant Gherkin acceptance criteria, and prioritize the backlog."
+policy:
+  allow_implicit_invocation: true

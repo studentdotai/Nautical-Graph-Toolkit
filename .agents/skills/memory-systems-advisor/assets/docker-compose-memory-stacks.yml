@@ -1,0 +1,147 @@
+# Unified Docker Compose Profiles for Agent Memory Systems
+# Usage:
+#   Start Milvus Standalone Server (for MemSearch):
+#     docker compose -f docker-compose-memory-stacks.yml --profile milvus up -d
+#   Start Self-Hosted Honcho Stack (for Assistant Harnesses):
+#     OPENAI_API_KEY=sk-... docker compose -f docker-compose-memory-stacks.yml --profile honcho up -d
+
+services:
+  # ============================================================================
+  # PROFILE 1: MILVUS STANDALONE SERVER (MemSearch Multi-Agent / Team / Windows)
+  # ============================================================================
+  milvus-etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    profiles: ["milvus"]
+    restart: unless-stopped
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - milvus-etcd-data:/etcd
+    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+
+  milvus-minio:
+    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    profiles: ["milvus"]
+    restart: unless-stopped
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    volumes:
+      - milvus-minio-data:/minio_data
+    command: minio server /minio_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  milvus-standalone:
+    image: milvusdb/milvus:v2.5.0
+    profiles: ["milvus"]
+    restart: unless-stopped
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: milvus-etcd:2379
+      MINIO_ADDRESS: milvus-minio:9000
+    volumes:
+      - milvus-data:/var/lib/milvus
+    ports:
+      - "127.0.0.1:19530:19530"
+      - "127.0.0.1:9091:9091"
+    depends_on:
+      - milvus-etcd
+      - milvus-minio
+
+  # ============================================================================
+  # PROFILE 2: HONCHO SELF-HOSTED STACK (Theory-of-Mind Assistant Memory)
+  # ============================================================================
+  honcho-db:
+    image: pgvector/pgvector:pg15
+    profiles: ["honcho"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      - POSTGRES_DB=postgres
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    volumes:
+      - honcho-pgdata:/var/lib/postgresql/data/
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  honcho-redis:
+    image: redis:8.2
+    profiles: ["honcho"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - honcho-redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  honcho-api:
+    image: plasticlabs/honcho:latest
+    profiles: ["honcho"]
+    restart: unless-stopped
+    entrypoint: ["sh", "docker/entrypoint.sh"]
+    depends_on:
+      honcho-db:
+        condition: service_healthy
+      honcho-redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - DB_CONNECTION_URI=postgresql+psycopg://postgres:postgres@honcho-db:5432/postgres
+      - CACHE_URL=redis://honcho-redis:6379/0?suppress=true
+      - CACHE_ENABLED=true
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+
+  honcho-deriver:
+    image: plasticlabs/honcho:latest
+    profiles: ["honcho"]
+    restart: unless-stopped
+    entrypoint: ["/app/.venv/bin/python", "-m", "src.deriver"]
+    depends_on:
+      honcho-api:
+        condition: service_started
+      honcho-db:
+        condition: service_healthy
+      honcho-redis:
+        condition: service_healthy
+    environment:
+      - DB_CONNECTION_URI=postgresql+psycopg://postgres:postgres@honcho-db:5432/postgres
+      - CACHE_URL=redis://honcho-redis:6379/0?suppress=true
+      - CACHE_ENABLED=true
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+
+  honcho-mcp:
+    image: plasticlabs/honcho-mcp:latest
+    profiles: ["honcho"]
+    restart: unless-stopped
+    depends_on:
+      honcho-api:
+        condition: service_started
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      - HONCHO_API_URL=http://honcho-api:8000
+
+volumes:
+  milvus-etcd-data:
+  milvus-minio-data:
+  milvus-data:
+  honcho-pgdata:
+  honcho-redis-data:

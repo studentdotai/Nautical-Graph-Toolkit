@@ -49,7 +49,7 @@ SOFTWARE.
 - **License:** X/MIT (dual licensed)
 - **Note:** CRITICAL DEPENDENCY - Pinned to exact version 3.11.3. This library provides the fundamental S-57 ENC parsing and vector translation capabilities essential to the Nautical Graph Toolkit.
 
-#### SQLAlchemy 2.0.41+
+#### SQLAlchemy 2.0.42+
 - **Purpose:** SQL toolkit and Object-Relational Mapping (ORM) for database operations
 - **Copyright:** © 2006-2024 Mike Bayer
 - **Homepage:** https://www.sqlalchemy.org/
@@ -307,6 +307,23 @@ The Nautical Graph Toolkit is released under the **GNU Affero General Public Lic
 
 ---
 
+## Data: NOAA Electronic Navigational Charts (test fixtures)
+
+The unit tests ship small real-data fixtures in `tests/data/snapshots/` (included in the source distribution only, not in the wheel):
+
+- `s57/US5OAKFF/*` and `s57/US5OAKFG/*`: the raw S-57 ENC cells US5OAKFF and US5OAKFG (base `.000` plus updates `.001`, `.002`),
+  unmodified.
+- `goldengate_enc.gpkg.gz`, `goldengate_graph_weighted.gpkg.gz`, `goldengate_routes.geojson`: data derived from those cells by this
+  project's own converters and routing pipeline.
+
+**Source:** NOAA Office of Coast Survey, <https://www.nauticalcharts.noaa.gov/>.
+**License:** U.S. Government work in the public domain (17 U.S.C. § 105); no copyright restriction. This repository's AGPL v3 terms
+apply to the project code, not to these data.
+**Disclaimer:** Not for navigation. Provenance (source file hashes, bounding box, tool versions) is recorded in
+`tests/data/snapshots/manifest.json`.
+
+---
+
 ## Complete Dependency Reference
 
 ### Direct Dependencies (from requirements.in)
@@ -331,7 +348,7 @@ The Nautical Graph Toolkit is released under the **GNU Affero General Public Lic
 | python-dotenv | >=1.1.1 | MIT | Environment variables |
 | requests | >=2.32.4 | Apache 2.0 | HTTP library |
 | ruamel-yaml | >=0.18.15 | MIT | YAML parsing |
-| sqlalchemy | >=2.0.41 | MIT | Database toolkit and ORM |
+| sqlalchemy | >=2.0.42,<2.1 | MIT | Database toolkit and ORM |
 
 ### Key Transitive Dependencies
 

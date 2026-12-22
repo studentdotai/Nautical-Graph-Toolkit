@@ -1,0 +1,13 @@
+{"ts": "2026-12-22T09:08:59Z", "event": "propose", "to": "backlog"}
+{"ts": "2026-12-22T09:40:27Z", "event": "move", "from": "backlog", "to": "ready", "round": 1}
+{"ts": "2026-12-22T09:43:32Z", "event": "move", "from": "ready", "to": "dev_doing", "round": 1}
+{"ts": "2026-12-22T09:45:30Z", "event": "move", "from": "dev_doing", "to": "dev_audit", "round": 1}
+{"ts": "2026-12-22T10:01:43Z", "event": "move", "from": "dev_audit", "to": "dev_doing", "round": 2}
+{"ts": "2026-12-22T10:01:53Z", "event": "move", "from": "dev_doing", "to": "dev_audit", "round": 2}
+{"ts": "2026-12-22T10:09:34Z", "event": "move", "from": "dev_audit", "to": "dev_doing", "round": 3}
+{"ts": "2026-12-22T10:09:41Z", "event": "move", "from": "dev_doing", "to": "dev_audit", "round": 3}
+{"ts": "2026-12-22T10:19:49Z", "event": "move", "from": "dev_audit", "to": "dev_done", "round": 3}
+{"ts": "2026-12-22T10:19:49Z", "event": "move", "from": "dev_done", "to": "human_review", "round": 3}
+{"ts": "2026-12-22T10:33:01Z", "event": "approve_review", "approver": "Viktor Kolbasov", "fingerprint": "a3f2e3b2715ea7fa", "round": 3, "mode": "via-agent", "via_agent": true}
+{"ts": "2026-12-22T10:33:17Z", "event": "move", "from": "human_review", "to": "verification", "round": 3}
+{"ts": "2026-12-22T10:35:25Z", "event": "archive", "from": "verification", "to": "done"}

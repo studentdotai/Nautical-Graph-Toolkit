@@ -277,6 +277,6 @@ Task(
 ## Cross-References
 
 - **docs7-agent Definition**: `.claude/agents/docs7-agent.md` (agent implementation details)
-- **Project Knowledge**: `/dev/rules/CLAUDE.md` (Documentation and API Accuracy section)
-- **Agent Guidelines**: `/dev/rules/AGENTS.md` (docs7-agent Integration section)
-- **Code Standards**: `/dev/rules/CODE_STANDARDS.md`
+- **Project Knowledge**: `/dev/rules-local/CLAUDE.md` (Documentation and API Accuracy section)
+- **Agent Guidelines**: `/dev/rules-local/AGENTS.md` (docs7-agent Integration section)
+- **Code Standards**: `/dev/rules-local/CODE_STANDARDS.md`

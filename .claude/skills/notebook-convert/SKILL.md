@@ -1,248 +1,143 @@
-# Notebook Conversion Skill - LLM Context
+---
+name: notebook-convert
+description: >-
+  Converts Jupyter notebooks between .ipynb, percent-format .py and Markdown, strips
+  outputs, and runs safe dev/ sandbox copies with normalized diffs and backed-up merges back
+  to source. Use when converting notebooks, testing cell edits without polluting git
+  history, diffing a sandbox against its source or merging validated changes. Do not use for
+  architecture ADRs (use software-architecture-and-design) or authoring skills (use
+  skill-architect).
+---
 
-## Purpose
+# Jupyter Notebook Sandbox, Conversion & Sync
 
-This skill manages Jupyter notebook conversion for development and testing workflows in the Maritime Graph Toolkit project.
+> [!IMPORTANT]
+> **Critical Notebook Workflow Overrides**
+> 1. **Never Edit Canonical Source Notebooks Directly During Experimentation**: Always copy or convert source `.ipynb` files into the git-ignored `dev/` sandbox first (`scripts/nb_convert.py`), validate changes there, inspect the diff with `--sync`, and merge back only after verification.
+> 2. **Never Block Headless Agent Terminals on Interactive `input()` Prompts**: Always preview operations with `--check` first, and pass `--yes` (`-y`) when executing confirmed `--sync --merge` or `--cleanup` commands from an agent session.
+> 3. **Strip Outputs When Converting for Code Review or LLM Context**: Always pass `--strip-outputs` when exporting notebooks to `.md` (or cleaning `.ipynb` copies) so multi-megabyte base64 plots and stale execution counts do not pollute context windows or diffs.
+> 4. **Enforce Explicit Merge Direction & Pre-Merge Backups**: Never rely on ambiguous timestamp auto-detection in automated scripts; specify `--merge-direction dev-to-source` or `source-to-dev` explicitly and keep `--backup` enabled.
 
-## When to Suggest This Skill
+---
 
-Recommend this skill when users want to:
-- Test notebook modifications without affecting originals
-- Experiment with cell execution and outputs
-- Validate workflow changes before committing
-- Create temporary working copies for iteration
+## When to Use & Scope Boundaries
 
-## How It Works
+Activate this skill whenever working with Jupyter notebooks (`.ipynb`), converting notebooks to `.py` scripts or `.md` documentation, comparing modified notebooks against canonical versions, or cleaning up temporary notebook sandboxes.
 
-1. **Source Directory:** `docs/notebooks/` (git-tracked, canonical versions)
-2. **Dev Directory:** `docs/notebooks/dev/` (git-ignored, temporary copies)
-3. **Operation:** Copies .ipynb files from source to dev with metadata preservation
-4. **Tracking:** Logs all operations in auto-generated NB_CHANGELOG.md
+| Task or Need | Action / Delegate To |
+| :--- | :--- |
+| Copying `.ipynb` files to a `dev/` sandbox, converting `.ipynb` $\rightarrow$ `.py`/`.md`, stripping outputs, diffing (`--sync`), merging (`--merge`), or cleaning up (`--cleanup`) | **Stay in `notebook-convert`** |
+| Designing system-wide Python/Django module boundaries, ADRs, or OpenAPI contracts | Delegate to `software-architecture-and-design` |
+| Writing `pytest` unit/integration test suites for Python packages | Delegate to `tdd-and-test-engineering` |
+| Root-cause debugging of Python runtime tracebacks or data corruption | Delegate to `systematic-debugging-and-rca` |
+| Creating, auditing, or packaging Agent Skills (`SKILL.md`) | Delegate to `skill-architect` |
 
-## Available Operations
+---
 
-| Command | Purpose |
-|---------|---------|
-| `--list` | Show all available notebooks |
-| `--notebook-name PATTERN` | Convert notebooks matching pattern (case-insensitive) |
-| `--all` | Convert all notebooks |
-| `--check` | Dry run - preview what would be converted |
-| `--sync` | Compare dev files with source notebooks (with optional merge) |
-| `--cleanup` | Delete dev directory and all copied notebooks |
-| `--yes` | Skip confirmation prompts |
+## Core Workflow
 
-## Command Mapping
+### Phase 1: Discover Canonical Notebooks & Verify `.gitignore` Hygiene
+1. **List Available Notebooks**:
+   Run `scripts/nb_convert.py --list` (and pass `--source-dir <path>` if notebooks live outside `docs/notebooks/` or `notebooks/`):
+   ```bash
+   python .agents/skills/notebook-convert/scripts/nb_convert.py --list
+   ```
+2. **Verify Sandbox `.gitignore` Coverage**:
+   Confirm the target sandbox folder (default `docs/notebooks/dev/`) is listed in `.gitignore` so temporary `.ipynb`, `.py`, `.md`, and `.backups/` files are never committed to git.
 
-The skill provides five slash commands that invoke the Python script:
+---
 
-- `/dev:nb-list` → `nb_convert.py --list`
-- `/dev:nb-check` → `nb_convert.py --check`
-- `/dev:nb-convert [--notebook-name PATTERN | --all]` → `nb_convert.py --notebook-name PATTERN` or `--all`
-- `/dev:nb-sync [--notebook-name PATTERN] [--merge] [--merge-direction DIR]` → `nb_convert.py --sync [OPTIONS]`
-- `/dev:nb-cleanup [--yes]` → `nb_convert.py --cleanup --yes`
+### Phase 2: Select Target Format & Convert into Sandbox (`dev/`)
+Match your operational goal to the conversion decision matrix below:
 
-## Pattern Matching
-
-The `--notebook-name` flag uses **case-insensitive substring matching:**
-
-```bash
-# Matches any notebook containing "postgis" (case-insensitive)
-/dev:nb-convert --notebook-name "postgis"
-# → Converts: graph_PostGIS_v2.ipynb, graph_fine_PostGIS_v2.ipynb, etc.
-
-# Matches any notebook with "weighted"
-/dev:nb-convert --notebook-name "weighted"
-# → Converts: graph_weighted_directed_PostGIS_v2.ipynb, graph_weighted_directed_GeoPackage_v2.ipynb
-
-# Very specific pattern
-/dev:nb-convert --notebook-name "fine_PostGIS"
-# → Converts: graph_fine_PostGIS_v2.ipynb
-```
-## Safety Mechanisms
-1. **Confirmation Prompts:** Most operations ask for confirmation before execution
-2. **Dry Run Mode:** `--check` shows what would happen without making changes
-3. **Changelog Tracking:** Every operation logged with timestamps in NB_CHANGELOG.md
-4. **Auto-Generated Docs:** README.md created in dev folder on first use
-5. **No Overwrites Without Warning:** Shows if files already exist
-
-## Sync/Merge Features
-
-The `--sync` operation provides diff visualization and merge capabilities between source and dev notebooks.
-
-### Format Support
-
-Works with any format in the dev directory:
-- **`.ipynb`** - Direct file comparison
-- **`.py`** - Converts source to Python for comparison
-- **`.md`** - Converts source to Markdown for comparison
-
-### Sync Operation (`--sync`)
-
-Shows differences between source and dev notebooks:
-- Auto-detects dev file format
-- Converts source to matching format for fair comparison
-- Displays unified diff with color-coded additions/deletions
-- Respects `--max-diff-lines` for large diffs
+| Operational Goal (When A) | CLI Command / Flags (Do B) | Anti-Pattern (Never C) | Verification (Verify D) |
+| :--- | :--- | :--- | :--- |
+| Edit & execute cells in Jupyter with round-trip merge back to source | `--notebook-name "<pattern>"` (copies `.ipynb` to `dev/`) | Editing canonical source `.ipynb` in-place | `dev/<stem>.ipynb` created & logged in `NB_CHANGELOG.md` |
+| Reset stale cell outputs & execution counts in `.ipynb` working copy | `--notebook-name "<pattern>" --strip-outputs` | Committing giant base64 output diffs | Code cells in `dev/<stem>.ipynb` have `"outputs": []` |
+| Refactor Python code, run linters (`ruff`/`mypy`), or inspect code cells | `--notebook-name "<pattern>" --to-python` | Parsing raw `.ipynb` JSON strings manually | `dev/<stem>.py` generated with `# %%` cell markers |
+| Summarize notebook in LLM context or generate documentation | `--notebook-name "<pattern>" --to-markdown --strip-outputs` | Reading raw `.ipynb` with embedded binary plots into context | `dev/<stem>.md` generated with clean ` ```python ` blocks |
 
 ```bash
-# Show diffs for all notebooks
-/dev:nb-sync
+# 1. Dry-run preview (non-blocking)
+python .agents/skills/notebook-convert/scripts/nb_convert.py --check --notebook-name "postgis"
 
-# Show diffs for specific pattern
-/dev:nb-sync --notebook-name "PostGIS"
-
-# Limit diff output
-/dev:nb-sync --max-diff-lines 20
+# 2. Convert matching notebooks to .ipynb, .py, or stripped .md in dev/
+python .agents/skills/notebook-convert/scripts/nb_convert.py --notebook-name "postgis"
+python .agents/skills/notebook-convert/scripts/nb_convert.py --notebook-name "postgis" --to-python
+python .agents/skills/notebook-convert/scripts/nb_convert.py --all --to-markdown --strip-outputs
 ```
 
-### Merge Operation (`--sync --merge`)
+---
 
-Bidirectional merge with interactive prompts:
+### Phase 3: Diff & Synchronize Changes (`--sync` & `--merge`)
+After editing files in `dev/`, run conversion-normalized comparison (`--sync`) to inspect unified diffs before merging:
 
-| Direction | Behavior |
-|-----------|----------|
-| `auto` (default) | Detects direction from file timestamps |
-| `dev-to-source` | Applies dev changes back to source |
-| `source-to-dev` | Refreshes dev from source (discards dev changes) |
+1. **Inspect Normalized Diffs**:
+   ```bash
+   python .agents/skills/notebook-convert/scripts/nb_convert.py --sync --notebook-name "postgis" --max-diff-lines 40
+   ```
+2. **Merge Validated Changes or Refresh Sandbox**:
+   - **Promote validated `.ipynb` sandbox edits to canonical source** (automatically snapshots source to `dev/.backups/`):
+     ```bash
+     # Preview merge first
+     python .agents/skills/notebook-convert/scripts/nb_convert.py \
+       --sync --notebook-name "postgis" --merge --merge-direction dev-to-source --check
+
+     # Execute merge non-interactively with backup
+     python .agents/skills/notebook-convert/scripts/nb_convert.py \
+       --sync --notebook-name "postgis" --merge --merge-direction dev-to-source --backup --yes
+     ```
+   - **Refresh `dev/` from updated canonical source** (discards sandbox edits and reconverts `.py`/`.md`):
+     ```bash
+     python .agents/skills/notebook-convert/scripts/nb_convert.py \
+       --sync --notebook-name "postgis" --merge --merge-direction source-to-dev --yes
+     ```
+   - **Porting `.py` or `.md` Sandbox Edits**: Because `.py` and `.md` files lack `.ipynb` cell metadata/UUIDs, use the `--sync` unified diff to review exact code/prose modifications, apply them to the source `.ipynb`, and refresh `dev/`.
+
+---
+
+### Phase 4: Clean Up Sandbox Directory (`--cleanup`)
+Once validated changes are merged back to canonical source notebooks, remove the temporary `dev/` directory:
 
 ```bash
-# Auto-merge with prompts
-/dev:nb-sync --merge
+# Preview files that will be deleted
+python .agents/skills/notebook-convert/scripts/nb_convert.py --cleanup --check
 
-# Force merge dev→source
-/dev:nb-sync --merge --merge-direction dev-to-source --force-merge
-
-# Refresh dev from source
-/dev:nb-sync --merge --merge-direction source-to-dev
+# Remove dev/ sandbox non-interactively
+python .agents/skills/notebook-convert/scripts/nb_convert.py --cleanup --yes
 ```
 
-### Merge Behavior by File Format
+---
 
-| Dev Format | Dev→Source | Source→Dev |
-|------------|------------|------------|
-| `.ipynb` | Direct copy | Direct copy |
-| `.py` | Manual merge required | Reconvert from source |
-| `.md` | Manual merge required | Reconvert from source |
+## Reference Library (Progressive Disclosure)
 
-When manual merge is required for `.py` or `.md` files:
-1. Review the modified dev file manually
-2. Edit the source `.ipynb` notebook accordingly
-3. Reconvert to update the dev file
+Load the specific reference guide or script below based on your current notebook workflow stage:
 
-### Status Indicators
+| Reference / Script | Read or Run When... |
+| :--- | :--- |
+| [references/conversion-and-format-workflows.md](references/conversion-and-format-workflows.md) | Selecting between `.ipynb`, `.py`, and `.md` formats, stripping outputs, configuring custom `--source-dir`/`--dev-dir` paths, or troubleshooting `nbconvert` vs. pure-Python JSON conversion. |
+| [references/sync-diff-and-merge-safety.md](references/sync-diff-and-merge-safety.md) | Running conversion-normalized `--sync` diffs, resolving timestamp ties, restoring from `dev/.backups/`, or handling `.py`/`.md` manual merge workflows. |
+| [scripts/nb_convert.py](scripts/nb_convert.py) | Executing cross-platform CLI operations (`--list`, `--check`, `--all`, `--notebook-name`, `--to-python`, `--to-markdown`, `--strip-outputs`, `--sync`, `--merge`, `--cleanup`). |
+| [README.md](README.md) | Explaining the skill to a person: example output, status markers, and the `vn` plugin slash commands `/vn:nb-list`, `/vn:nb-check`, `/vn:nb-convert`, `/vn:nb-sync` and `/vn:nb-cleanup`, which wrap this script. |
 
-- `✓ Identical` - No differences found between source and dev
-- `⚠️ Files differ` - Changes detected (diff shown below)
-- `⏭️ Skipping` - No changes to merge (files identical)
-- `✗ Failed` - Conversion or comparison error
+---
 
-### Example Sync Workflow
+## Common Gotchas & Anti-Patterns
 
-```bash
-# 1. Convert notebooks to dev directory for development
-/dev:nb-convert --all --to-python
+1. **Running Interactive Commands Without `--yes` or `--check` in Agent Subshells**: Invoking `--cleanup` or `--sync --merge` without `--yes` in a headless agent terminal will either block on stdin or fail the non-TTY safety gate. Always run with `--check` first and pass `--yes` once confirmed.
+2. **Expecting Automatic `dev-to-source` Overwrite From `.py` or `.md` Files**: Overwriting a `.ipynb` directly from a flat `.py` or `.md` file destroys cell metadata and kernel specs. Use `.ipynb` sandbox copies when you need automated `dev-to-source` merges, or use `--sync` diffs to port `.py`/`.md` changes cleanly.
+3. **Feeding Unstripped `.ipynb` Files Directly Into LLM Context**: A single executed notebook with matplotlib/geospatial plots can exceed 100,000 tokens of base64 JSON strings. Convert with `--to-markdown --strip-outputs` first so the agent reads compact code and prose.
+4. **Relying on `--merge-direction auto` After File Copy Operations**: File system copies or git checkouts can set identical `mtime` values on `source` and `dev`. Always pass `--merge-direction dev-to-source` or `source-to-dev` explicitly in automated workflows.
+5. **Forgetting to Ignore the Sandbox Folder in Git**: Before running conversions in a new repository, verify `docs/notebooks/dev/` (or your custom `--dev-dir`) is present in `.gitignore`.
+6. **Hardcoding `jupyter nbconvert` CLI Calls Without a Fallback**: Not every Python environment has the `jupyter` CLI binary installed. Always invoke `scripts/nb_convert.py`, which automatically falls back to its built-in pure-Python JSON v4 converter.
 
-# 2. Make changes in dev/ notebooks (manually or with LLM assistance)
+---
 
-# 3. Check what changed
-/dev:nb-sync --notebook-name "graph"
+## Verification & Completion Checklist
 
-# 4a. If satisfied, merge dev changes back to source
-/dev:nb-sync --merge --merge-direction dev-to-source
+Before declaring a notebook conversion, sync, or merge task complete, verify all of the following:
 
-# 4b. Or refresh dev from source (discard dev changes)
-/dev:nb-sync --merge --merge-direction source-to-dev
-
-# 5. Clean up when done
-/dev:nb-cleanup
-```
-
-### Example Output
-
-```
-🔄 Notebook Sync Report (Conversion-Based Comparison)
-============================================================
-
-📊 graph_PostGIS_v2.ipynb
-============================================================
-  Converting source to .py for comparison...
-  ⚠️  Files differ (45 diff lines)
-
-  Diff preview:
-  ------------------------------------------------------------
-  --- dev/graph_PostGIS_v2.ipynb
-  +++ docs/notebooks/graph_PostGIS_v2.ipynb
-  @@ -15,7 +15,7 @@
-
-   # Backend Selection
-  -backend = 'postgis'  # Options: 'postgis', 'spatialite', 'gpkg'
-  +backend = 'spatialite'  # Options: 'postgis', 'spatialite', 'gpkg'
-```
-
-## Technical Details
-### File Operations
-- **Copy method:** Uses `shutil.copy2()` to preserve timestamps and permissions
-- **Cleanup method:** Uses `shutil.rmtree()` for directory deletion
-- **Changelog:** Appends entries with ISO timestamps for audit trail
-
-### Error Handling
-- Continues processing if individual file copy fails
-- Provides summary showing success/failure count
-- Returns exit code 0 (success) or 1 (failure) for scripting
-- Clear error messages for troubleshooting
-
-### Auto-Detection
-- Project root auto-detected: Script location → up 3 levels
-- Can be overridden with `--project-root` flag
-- Validates paths exist before operating on them
-
-## Integration Points
-This skill integrates with Maritime Graph Toolkit workflow notebooks:
-- **Base graphs:** `graph_*_v2.ipynb` series
-- **Fine graphs:** `graph_fine_*_v2.ipynb` series
-- **Weighted graphs:** `graph_weighted_directed_*_v2.ipynb` series
-- **Utility notebooks:** `*_utils.ipynb`, `import_*.ipynb`
-
-Users can safely iterate on these complex multi-step workflows in dev copies.
-## Example Scenarios
-### Scenario 1: Quick Test of One Notebook
-```bash
-/dev:nb-check                           # See what's available
-/dev:nb-convert --notebook-name "PostGIS"  # Convert all PostGIS notebooks
-# Edit graph_PostGIS_v2.ipynb in dev/
-# Test changes, run cells
-/dev:nb-cleanup                        # Clean up when done
-```
-### Scenario 2: Batch Testing Before Commit
-```bash
-/dev:nb-list                           # List all
-/dev:nb-convert --all                  # Copy all for testing
-# Make changes to multiple notebooks in dev/
-# Test and validate
-# Apply validated changes to originals
-/dev:nb-cleanup                        # Remove temporary copies
-```
-### Scenario 3: Preview Before Conversion
-```bash
-/dev:nb-check                          # Interactive preview
-# Shows which files would be copied
-/dev:nb-convert --notebook-name "weighted"  # Convert only if satisfied
-```
-## Limitations & Future Enhancements
-### Current limitations:
-- Manual merge required for `.py` and `.md` files when merging dev→source
-- No conflict detection for concurrent edits
-- No automatic backup before merge operations
-### Potential enhancements:
-- ~~--diff: Show actual differences between source and dev~~ ✅ Implemented (via `--sync`)
-- ~~--sync: Bi-directional sync with conflict detection~~ ✅ Implemented
-- --backup: Create timestamped backups before merge operations
-- --execute: Auto-run notebooks after conversion
-- --compare-outputs: Compare notebook outputs between versions
-
-## Git Configuration Required
-### Users must ensure `.gitignore` includes:
-```bash
-# Notebook development directory (temporary working copies)
-docs/notebooks/dev/
-```
+- [ ] **Sandbox Isolation Preserved**: Canonical source `.ipynb` files were not modified directly during untested experimentation, and `dev/` is ignored by git.
+- [ ] **Dry-Run & Diff Reviewed**: `--check` and/or `--sync` output was inspected before executing any `--merge` or `--cleanup` operation.
+- [ ] **Backup Snapshot Created on Merge**: Any `dev-to-source` merge created a backup in `dev/.backups/` (or git working tree was verified clean beforehand).
+- [ ] **Audit Trail Updated or Sandbox Cleaned**: Operations were logged in `dev/NB_CHANGELOG.md`, and temporary `dev/` files were cleaned up with `--cleanup --yes` when the workflow finished.

@@ -11,6 +11,7 @@ from shapely.geometry import Point
 import pandas as pd
 from pathlib import Path
 from shapely.geometry import box, MultiPolygon
+from shapely.geometry.base import BaseGeometry
 
 from ..utils.misc_utils import CoordinateConverter
 from ..utils.s57_utils import S57Utils

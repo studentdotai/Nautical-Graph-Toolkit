@@ -1,5 +1,4 @@
 """Unit tests for the Bearing utility class."""
-import math
 
 import numpy as np
 import pytest
@@ -10,37 +9,22 @@ from nautical_graph_toolkit.utils.geometry_utils import Bearing
 class TestBearingScalar:
     """Tests for Bearing.bearing_scalar."""
 
-    def test_due_north(self):
-        result_int = Bearing.bearing_scalar((0, 0), (0, 1), round=True)
-        result_float = Bearing.bearing_scalar((0, 0), (0, 1), round=False)
-        assert result_int == 0
+    @pytest.mark.parametrize(
+        "start, end, expected_deg, float_tol",
+        [
+            pytest.param((0, 0), (0, 1), 0, 0.01, id="due-north"),
+            pytest.param((0, 0), (1, 0), 90, 0.5, id="due-east"),
+            pytest.param((0, 1), (0, 0), 180, 0.01, id="due-south"),
+            pytest.param((0, 0), (-1, 0), 270, 0.5, id="due-west"),
+        ],
+    )
+    def test_cardinal_directions(self, start, end, expected_deg, float_tol):
+        result_int = Bearing.bearing_scalar(start, end, round=True)
+        result_float = Bearing.bearing_scalar(start, end, round=False)
         assert isinstance(result_int, int)
-        assert abs(result_float - 0.0) < 0.01
+        assert result_int == expected_deg
         assert isinstance(result_float, float)
-
-    def test_due_east(self):
-        result_int = Bearing.bearing_scalar((0, 0), (1, 0), round=True)
-        result_float = Bearing.bearing_scalar((0, 0), (1, 0), round=False)
-        assert result_int == 90
-        assert isinstance(result_int, int)
-        assert abs(result_float - 90.0) < 0.5
-        assert isinstance(result_float, float)
-
-    def test_due_south(self):
-        result_int = Bearing.bearing_scalar((0, 1), (0, 0), round=True)
-        result_float = Bearing.bearing_scalar((0, 1), (0, 0), round=False)
-        assert result_int == 180
-        assert isinstance(result_int, int)
-        assert abs(result_float - 180.0) < 0.01
-        assert isinstance(result_float, float)
-
-    def test_due_west(self):
-        result_int = Bearing.bearing_scalar((0, 0), (-1, 0), round=True)
-        result_float = Bearing.bearing_scalar((0, 0), (-1, 0), round=False)
-        assert result_int == 270
-        assert isinstance(result_int, int)
-        assert abs(result_float - 270.0) < 0.5
-        assert isinstance(result_float, float)
+        assert result_float == pytest.approx(expected_deg, abs=float_tol)
 
     def test_default_is_rounded(self):
         # Test that round=True is the default
@@ -49,14 +33,15 @@ class TestBearingScalar:
         assert isinstance(result, int)
 
     def test_northeast(self):
-        result = Bearing.bearing_scalar((0, 0), (1, 1))
-        assert 0 < result < 90
+        # 1° E / 1° N at the equator is ~45° (ellipsoid shifts it slightly)
+        result = Bearing.bearing_scalar((0, 0), (1, 1), round=False)
+        assert result == pytest.approx(45.0, abs=0.5)
 
-    def test_range_always_0_360(self):
-        for lon in [-180, -90, 0, 90, 180]:
-            for lat in [-45, 0, 45]:
-                b = Bearing.bearing_scalar((lon, lat), (lon + 0.1, lat + 0.1))
-                assert 0 <= b < 360
+    @pytest.mark.parametrize("lon", [-180, -90, 0, 90, 180])
+    @pytest.mark.parametrize("lat", [-45, 0, 45])
+    def test_range_always_0_360(self, lon, lat):
+        b = Bearing.bearing_scalar((lon, lat), (lon + 0.1, lat + 0.1))
+        assert 0 <= b < 360
 
 
 class TestBearingRounding:
@@ -84,50 +69,50 @@ class TestBearingRounding:
 class TestAngularDifferenceScalar:
     """Tests for Bearing.angular_difference_scalar."""
 
-    def test_same_angle(self):
-        assert Bearing.angular_difference_scalar(45, 45) == 0.0
-
-    def test_opposite(self):
-        assert Bearing.angular_difference_scalar(0, 180) == 180.0
-
-    def test_wraparound(self):
-        assert abs(Bearing.angular_difference_scalar(350, 10) - 20) < 1e-9
-
-    def test_wraparound_reverse(self):
-        assert abs(Bearing.angular_difference_scalar(10, 350) - 20) < 1e-9
-
-    def test_max_is_180(self):
-        assert Bearing.angular_difference_scalar(90, 270) == 180.0
+    @pytest.mark.parametrize(
+        "a, b, expected",
+        [
+            pytest.param(45, 45, 0.0, id="same-angle"),
+            pytest.param(0, 180, 180.0, id="opposite"),
+            pytest.param(350, 10, 20.0, id="wraparound"),
+            pytest.param(10, 350, 20.0, id="wraparound-reverse"),
+            pytest.param(90, 270, 180.0, id="max-is-180"),
+        ],
+    )
+    def test_smallest_angle_between(self, a, b, expected):
+        assert Bearing.angular_difference_scalar(a, b) == pytest.approx(expected, abs=1e-9)
 
 
 class TestBearingGdf:
     """Tests for Bearing.bearing_gdf."""
 
-    def test_matches_scalar(self):
-        pairs = [
+    @pytest.mark.parametrize(
+        "p1, p2",
+        [
             ((0, 0), (0, 1)),
             ((0, 0), (1, 0)),
             ((-5, 50), (-4, 51)),
             ((10, 60), (11, 59)),
-        ]
-        for p1, p2 in pairs:
-            scalar_int = Bearing.bearing_scalar(p1, p2, round=True)
-            vec_int = Bearing.bearing_gdf(
-                np.array([p1[0]]), np.array([p1[1]]),
-                np.array([p2[0]]), np.array([p2[1]]),
-                round=True
-            )
-            assert vec_int[0] == scalar_int
-            assert vec_int.dtype == np.int64
+        ],
+    )
+    def test_matches_scalar(self, p1, p2):
+        scalar_int = Bearing.bearing_scalar(p1, p2, round=True)
+        vec_int = Bearing.bearing_gdf(
+            np.array([p1[0]]), np.array([p1[1]]),
+            np.array([p2[0]]), np.array([p2[1]]),
+            round=True
+        )
+        assert vec_int[0] == scalar_int
+        assert vec_int.dtype == np.int64
 
-            # Also test float mode
-            scalar_float = Bearing.bearing_scalar(p1, p2, round=False)
-            vec_float = Bearing.bearing_gdf(
-                np.array([p1[0]]), np.array([p1[1]]),
-                np.array([p2[0]]), np.array([p2[1]]),
-                round=False
-            )
-            assert np.allclose(vec_float[0], scalar_float, atol=1e-10)
+        # Also test float mode
+        scalar_float = Bearing.bearing_scalar(p1, p2, round=False)
+        vec_float = Bearing.bearing_gdf(
+            np.array([p1[0]]), np.array([p1[1]]),
+            np.array([p2[0]]), np.array([p2[1]]),
+            round=False
+        )
+        assert vec_float[0] == pytest.approx(scalar_float, abs=1e-10)
 
     def test_vectorized(self):
         start_x = np.array([0, 0, 0])
@@ -155,7 +140,7 @@ class TestAngularDifferenceGdf:
         a2 = np.array([20, 30])
         result = Bearing.angular_difference_gdf(a1, a2)
         assert np.isnan(result[0])
-        assert abs(result[1] - 20) < 1e-9
+        assert result[1] == pytest.approx(20.0, abs=1e-9)
 
 
 class TestBearingSql:

@@ -1,0 +1,38 @@
+{
+  "story_id": "STORY-102",
+  "title": "Run the tests without touching PostGIS",
+  "sprint_id": "SPRINT-01",
+  "parent_prd": "PRD-2026-001",
+  "class_of_service": "standard",
+  "complexity": "medium",
+  "surfaces": [
+    "backend",
+    "infra"
+  ],
+  "capabilities": [
+    "test-safety"
+  ],
+  "why": "Plain `pytest` currently also collects 126 integration tests that use the PostGIS database in `.env`. Some of them replace or drop tables. Until this is fixed, every card has to remember `pytest tests/core tests/utils`, and the standard quality check cannot be restored.",
+  "what_changes": [
+    "**ADDED**: PostGIS schema safety rules for tests; the options `-m integration` and `--keep-test-schemas`; coverage settings; tests for the safety rules, logging and S-57 utilities; `pytest-cov`, `pytest-randomly` and `pytest-xdist`.",
+    "**MODIFIED**:",
+    "Plain `pytest` runs only `tests/core` and `tests/utils`.",
+    "`tests/core__real_data` is renamed to `tests/core_integ`.",
+    "Five old integration test files are skipped with a message that names STORY-108.",
+    "The 102 existing core tests outside `test_weights.py`, and the utils tests, are replaced by their Reference Tree versions.",
+    "The install guide explains how to fix a NumPy version mismatch (open point from STORY-101)."
+  ],
+  "requirements": {
+    "test-safety": {
+      "added": [
+        "Plain pytest runs only the unit tests",
+        "Tests drop only their own schemas",
+        "Integration tests skip safely"
+      ]
+    }
+  },
+  "lessons": [],
+  "git_branch": "story/STORY-102",
+  "archive_folder": "2026-12-18-STORY-102",
+  "archived_at": "2026-12-18T21:56:45Z"
+}

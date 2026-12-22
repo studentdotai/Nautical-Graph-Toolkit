@@ -45,20 +45,18 @@ def _route_with_graph(G):
 
 class TestResolveFilletRadius:
 
-    def test_pilot_zone(self):
-        assert Route._resolve_fillet_radius(3.0) == 1.0
-
-    def test_coastal_4nm(self):
-        assert Route._resolve_fillet_radius(4.0) == 2.0
-
-    def test_coastal_12nm(self):
-        assert Route._resolve_fillet_radius(12.0) == 2.0
-
-    def test_open_water(self):
-        assert Route._resolve_fillet_radius(0.0) == 4.0
-
-    def test_missing_value(self):
-        assert Route._resolve_fillet_radius(-1.0) == 4.0
+    @pytest.mark.parametrize(
+        "zone_dist_nm, expected_radius_nm",
+        [
+            pytest.param(3.0, 1.0, id="pilot-zone"),
+            pytest.param(4.0, 2.0, id="coastal-4nm"),
+            pytest.param(12.0, 2.0, id="coastal-12nm"),
+            pytest.param(0.0, 4.0, id="open-water"),
+            pytest.param(-1.0, 4.0, id="missing-value"),
+        ],
+    )
+    def test_radius_for_zone(self, zone_dist_nm, expected_radius_nm):
+        assert Route._resolve_fillet_radius(zone_dist_nm) == pytest.approx(expected_radius_nm)
 
 
 # ---------------------------------------------------------------------------
@@ -78,10 +76,16 @@ class TestComputeFillet:
         p2 = (0.0, 0.0)
         p3 = (1.0, 0.0)
         result = Route._compute_fillet(p1, p2, p3, 0.1)
-        assert result is not None
+        assert result is not None, "90° turn must produce a fillet"
         t_a, arc_pts, t_b, r = result
         assert len(arc_pts) >= 3  # at least 4 points minus endpoints
-        assert r > 0
+        assert r == pytest.approx(0.1)
+        # 90° corner: tangent distance = r·tan(45°) = r, on each incoming/outgoing leg
+        assert t_a == pytest.approx((0.0, 0.1), abs=1e-9)
+        assert t_b == pytest.approx((0.1, 0.0), abs=1e-9)
+        # every arc point lies on the circle centred at (r, r)
+        for x, y in arc_pts:
+            assert math.hypot(x - 0.1, y - 0.1) == pytest.approx(0.1, abs=1e-9)
 
     def test_radius_clamped_for_sharp_corner(self):
         # Very short segments with large requested radius
@@ -89,8 +93,9 @@ class TestComputeFillet:
         p2 = (0.0, 0.0)
         p3 = (0.001, 0.0)
         result = Route._compute_fillet(p1, p2, p3, 10.0)
-        assert result is not None
+        assert result is not None, "sharp corner should still be filleted with a clamped radius"
         _, _, _, r = result
+        assert r > 0
         # Radius should be much smaller than requested
         assert r < 1.0
 
@@ -185,7 +190,7 @@ class TestNearestEdgeLookup:
         route = _route_with_graph(G)
 
         edge_data = route._find_nearest_edge_data((1.5, 0.0))
-        assert edge_data.get('ft_buffer_zone_dist') == 12.0
+        assert edge_data.get('ft_buffer_zone_dist') == pytest.approx(12.0)
 
     def test_open_water_default(self):
         coords = [(0, 0), (1, 0)]
@@ -196,16 +201,16 @@ class TestNearestEdgeLookup:
         assert edge_data.get('ft_buffer_zone_dist') is None
 
     def test_radius_assigned_from_zone(self):
-        coords = [(0, 0), (1, 0), (2, 0)]
+        # 90° turn at (1, 0) — a straight route would yield no fillet and test nothing
+        coords = [(0, 0), (1, 0), (1, 1)]
         G = _build_graph(coords, edge_attrs={'ft_buffer_zone_dist': 3.0})
         route = _route_with_graph(G)
 
         ls = LineString(coords)
         _, meta, _ = route.apply_fillet_smoothing(ls, merge_threshold_deg=1.0, arc_threshold_deg=3.0)
 
-        # Any fillet metadata should reference the 1NM pilot zone radius
-        for m in meta:
-            assert m['turning_radius_nm'] == 1.0
+        assert len(meta) == 1, f"expected one fillet at the 90° turn, got {len(meta)}"
+        assert meta[0]['turning_radius_nm'] == pytest.approx(1.0)  # 3 NM zone → 1 NM pilot radius
 
 
 # ---------------------------------------------------------------------------
@@ -377,6 +382,7 @@ class TestSegmentDecomposition:
                 assert 'distance_nm' in seg
                 assert 'bearing_deg' in seg
                 assert isinstance(seg['distance_nm'], float)
+                assert seg['distance_nm'] > 0
                 assert 0 <= seg['bearing_deg'] < 360
 
     def test_arc_has_required_fields(self):

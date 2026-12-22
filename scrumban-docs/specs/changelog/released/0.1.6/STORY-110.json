@@ -1,0 +1,32 @@
+{
+  "story_id": "STORY-110",
+  "title": "Weigh a graph without closing other database sessions",
+  "sprint_id": "SPRINT-01",
+  "parent_prd": "PRD-2026-001",
+  "class_of_service": "standard",
+  "complexity": "medium",
+  "surfaces": [
+    "backend",
+    "database"
+  ],
+  "capabilities": [
+    "weights-workflow"
+  ],
+  "why": "`scripts/maritime_weights_workflow.py:408` calls `terminate_all_backends()` at every start with PostGIS. It closes every session in the database that is not idle, whether or not it has anything to do with the graph. In `SPIKE-108`, two runs started together and one closed the other. STORY-108 runs this workflow again, so this is fixed first.",
+  "what_changes": [
+    "**ADDED**: a check for sessions that block the graph tables, and the option `--close-blocking-sessions`",
+    "**MODIFIED**: the weights workflow closes no session by default, also not with `--dry-run`; the health check runs after the lock check and looks only at the target graph in `database.graph_schema`"
+  ],
+  "requirements": {
+    "weights-workflow": {
+      "added": [
+        "Weigh a graph without closing other database sessions",
+        "Check the configured graph schema"
+      ]
+    }
+  },
+  "lessons": [],
+  "git_branch": "story/STORY-110",
+  "archive_folder": "2026-12-20-STORY-110",
+  "archived_at": "2026-12-20T16:45:52Z"
+}

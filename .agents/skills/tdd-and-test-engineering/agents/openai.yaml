@@ -1,0 +1,6 @@
+interface:
+  display_name: "TDD & Test Engineering"
+  short_description: "Strict Red-Green-Refactor TDD, behavioral testing, and Playwright E2E"
+  default_prompt: "Use $tdd-and-test-engineering to drive this feature or bug fix using strict Red-Green-Refactor TDD and high-signal behavioral tests."
+policy:
+  allow_implicit_invocation: true

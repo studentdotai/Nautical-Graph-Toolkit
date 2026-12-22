@@ -24,7 +24,7 @@ import logging
 import math
 import warnings
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 
 # Third-party
 import geopandas as gpd
@@ -36,6 +36,11 @@ from shapely.geometry import box, Polygon, MultiPolygon, GeometryCollection
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 from sqlalchemy import create_engine, text
+
+if TYPE_CHECKING:
+    from sqlalchemy.engine import Engine
+
+    from ..core.s57_data import ENCDataFactory
 
 logger = logging.getLogger(__name__)
 
@@ -479,7 +484,7 @@ class Buffer:
            values above ~0.0002° may collapse channels narrower than the
            tolerance, producing ``TopologyException: unable to assign free
            hole to a shell`` in ``ST_Difference``. Use 0.0001 (~11m) for
-           such areas. See ``docs/reference/troubleshooting.md`` — Buffer
+           such areas. See ``documentation/reference/troubleshooting.md`` — Buffer
            Zone TopologyException.
 
         Args:

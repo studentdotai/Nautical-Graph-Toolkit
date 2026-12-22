@@ -1,0 +1,6 @@
+interface:
+  display_name: "Jupyter Notebook Sandbox, Conversion & Sync"
+  short_description: "Convert, diff, strip outputs, and sync Jupyter notebooks (.ipynb, .py, .md) in a safe dev sandbox"
+  default_prompt: "Use $notebook-convert to design, implement, or audit tasks in this domain."
+policy:
+  allow_implicit_invocation: true

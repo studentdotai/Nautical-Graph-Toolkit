@@ -1,0 +1,32 @@
+{
+  "story_id": "STORY-104",
+  "title": "Keep chart attributes correct on pandas 3",
+  "sprint_id": "SPRINT-01",
+  "parent_prd": "PRD-2026-001",
+  "class_of_service": "standard",
+  "complexity": "medium",
+  "surfaces": [
+    "backend",
+    "data"
+  ],
+  "capabilities": [
+    "chart-attributes"
+  ],
+  "why": "pandas 3 stores text columns as `str` instead of `object`. Three checks look only for `object`: `s57_data.py:3127`, `weights.py:1084` and `weights.py:1220`.",
+  "what_changes": [
+    "**ADDED**: none",
+    "**MODIFIED**: list attributes are parsed in `object` and text columns, and every kind of missing value becomes an empty list; enrichment in memory converts numeric attributes before it compares them"
+  ],
+  "requirements": {
+    "chart-attributes": {
+      "added": [
+        "Read list attributes the same way",
+        "Compare numeric attributes as numbers"
+      ]
+    }
+  },
+  "lessons": [],
+  "git_branch": "story/STORY-104",
+  "archive_folder": "2026-12-20-STORY-104",
+  "archived_at": "2026-12-20T17:31:29Z"
+}

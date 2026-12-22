@@ -6,6 +6,7 @@ A lightweight, backend-agnostic module for A* pathfinding on a NetworkX graph.
 This module is designed to be self-contained and focused on core routing logic.
 """
 
+import json
 import logging
 import math
 import time
@@ -414,7 +415,10 @@ class AstarMaritime(AstarImproved):
         return line.buffer(buffer_deg)
 
     def _build_rx_graph(self, *, refresh: bool = True) -> Tuple[Any, Dict[Tuple[float, float], int]]:
-        """Lazily build and cache a rustworkx PyGraph mirroring self.graph.
+        """Lazily build and cache a rustworkx graph mirroring self.graph.
+
+        A directed graph becomes an ``rx.PyDiGraph``, so that Pass 1 follows edge direction and
+        uses the weight of that direction. An undirected graph becomes an ``rx.PyGraph``.
 
         Args:
             refresh: If True (default), rebuild unconditionally. If False,
@@ -427,7 +431,7 @@ class AstarMaritime(AstarImproved):
                     and rxg.num_edges() == self.graph.number_of_edges()):
                 return self._cached_rx_graph
             logger.debug("rustworkx cache stale (counts differ), rebuilding.")
-        rxg = rx.PyGraph()
+        rxg = rx.PyDiGraph() if self.graph.is_directed() else rx.PyGraph()
         node_to_idx: Dict[Tuple[float, float], int] = {}
         for node in self.graph.nodes():
             idx = rxg.add_node(node)
@@ -1314,10 +1318,11 @@ class AstarMaritimeSmooth(AstarMaritime):
 
         Args:
             output_path: Path to the output ``.gpkg`` file. Parent directories
-                are created automatically. Overwrites existing files.
+                are created automatically. An existing file is replaced as a whole.
 
         Returns:
-            True if at least one layer was written successfully.
+            True if at least one layer was written successfully. False if nothing
+            was written, for example because the existing file cannot be deleted.
         """
         output_path = Path(output_path)
 
@@ -1466,6 +1471,13 @@ class AstarMaritimeSmooth(AstarMaritime):
         # --- Write all layers ---
         if not layers:
             logger.warning("No debug layers to export.")
+            return False
+
+        # mode='w' replaces only the layer it writes, so layers of an earlier export would remain.
+        try:
+            output_path.unlink(missing_ok=True)
+        except OSError as e:
+            logger.warning(f"Debug GPKG not exported: cannot replace {output_path}: {e}")
             return False
 
         first = True
@@ -2408,6 +2420,9 @@ class Route:
         This exports the complete edge-by-edge analysis including all weight factors,
         directional attributes, safety margins, and feature information.
 
+        In GeoPackage, lists and dictionaries are stored as JSON text, and the edge attribute
+        ``geom`` is stored as ``geom_json``.
+
         Args:
             detailed_route_info (dict): The dictionary returned by detailed_route() method
             output_path (Union[str, Path]): The output file path
@@ -2416,7 +2431,8 @@ class Route:
             include_summary (bool): If True, also export summary stats as a separate layer/file
 
         Returns:
-            bool: True if export was successful, False otherwise
+            bool: True if export was successful, False otherwise. An unsupported format returns
+                False and writes nothing.
 
         Example:
             route_computer = Route(graph, manager)
@@ -2448,8 +2464,13 @@ class Route:
             elif ext in ['.geojson', '.json']:
                 output_format = 'geojson'
             else:
-                logger.error(f"Cannot auto-detect format from extension '{ext}'")
+                logger.error(f"Cannot auto-detect format from extension '{ext}'. "
+                             "Please specify output_format explicitly ('csv', 'gpkg' or 'geojson').")
                 return False
+
+        if output_format not in ('csv', 'gpkg', 'geojson'):
+            logger.error(f"Unsupported output format '{output_format}'. Use 'csv', 'gpkg' or 'geojson'.")
+            return False
 
         try:
             output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -2493,7 +2514,15 @@ class Route:
                     )
 
                 if output_format == 'gpkg':
-                    gdf.to_file(output_path, driver='GPKG', layer=layer_name)
+                    # GeoPackage cannot store lists or dictionaries, and it uses the name 'geom'
+                    # for its own geometry column.
+                    gpkg_gdf = gdf.rename(columns={'geom': 'geom_json'})
+                    for col in gpkg_gdf.columns.drop(gpkg_gdf.geometry.name):
+                        if gpkg_gdf[col].map(lambda v: isinstance(v, (dict, list, tuple))).any():
+                            gpkg_gdf[col] = gpkg_gdf[col].map(
+                                lambda v: json.dumps(v, default=str)
+                                if isinstance(v, (dict, list, tuple)) else v)
+                    gpkg_gdf.to_file(output_path, driver='GPKG', layer=layer_name)
                     logger.info(f"Exported {len(gdf)} edge segments to GeoPackage layer '{layer_name}': {output_path}")
                     if route_geom is not None:
                         route_gdf.to_file(output_path, driver='GPKG', layer='route')

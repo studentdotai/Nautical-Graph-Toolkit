@@ -1,0 +1,78 @@
+# MemSearch configuration template: TWO files, TWO scopes.
+# Canonical source of truth remains plain Markdown (MEMORY.md & .memsearch/memory/*.md).
+#
+# memsearch resolves config as:
+#   dataclass defaults -> ~/.memsearch/config.toml (GLOBAL) -> ./.memsearch.toml (PROJECT, allowlisted) -> CLI flags
+# The PROJECT file is restricted: any key outside the allowlist below is SILENTLY IGNORED.
+# (Unset provider => memsearch falls back to `openai` / text-embedding-3-small and needs an API key.)
+
+# =====================================================================================
+# FILE 1: <repo>/.memsearch.toml  (PROJECT scope: portable, safe to commit)
+# Allowlist: embedding.batch_size, chunking.*, indexing.*, watch.debounce_ms, milvus.collection
+# =====================================================================================
+# Do NOT set milvus.collection here. An explicit value beats the plugin hooks'
+# per-project `--default-collection ms_<name>_<hash>` and pools every project into one collection.
+
+[embedding]
+batch_size = 32          # 16 for Ollama, 32 for ONNX
+
+[chunking]
+max_chunk_size = 1500
+overlap_lines = 2
+
+[indexing]
+ignore_files = [".gitignore", ".cursorignore"]
+# Exclude in-flight changes/ and historical archive/ deltas so MemSearch indexes only
+# verified production truth (scrumban-docs/specs/capabilities/**, learn/*.md, MEMORY.md, .memsearch/).
+exclude = [
+  "dist/**",
+  "build/**",
+  "node_modules/**",
+  ".venv/**",
+  "__pycache__/**",
+  "scrumban-docs/specs/archive/**",
+  "scrumban-docs/specs/changes/**",
+  "docs/specs/archive/**",
+  "docs/specs/changes/**",
+]
+
+[watch]
+debounce_ms = 1500
+
+# =====================================================================================
+# FILE 2: ~/.memsearch/config.toml  (GLOBAL scope: per user, shared by ALL projects)
+# Prefer `memsearch config set <key> <value>` over editing by hand. Requires memsearch to be
+# installed globally with the matching extra:  uv tool install "memsearch[ollama]"  (or [onnx]).
+# The Claude Code plugin's `uvx` fallback only installs memsearch[onnx].
+# =====================================================================================
+# [milvus]
+# Option A: Milvus Lite (embedded single file, zero Docker; Linux/macOS/WSL2). One file, many collections.
+# uri = "~/.memsearch/milvus.db"
+# Option B: Milvus Standalone Server (Docker Compose, port 19530: multi-agent or native Windows)
+# uri = "http://localhost:19530"
+# Option C: Managed Zilliz Cloud
+# uri = "https://in03-xxxxxxxx.api.gcp-us-west1.zillizcloud.com"
+# token = ""
+#
+# [embedding]
+# Option 1: ONNX CPU (zero external daemon)
+# provider = "onnx"
+# model = ""
+# Option 2: Local Ollama GPU/Metal (requires `ollama pull embeddinggemma-2:740m-q8_0`)
+# provider = "ollama"
+# model = "embeddinggemma-2:740m-q8_0"
+# batch_size = 16
+#
+# [reranker]
+# Optional 2nd-stage cross-encoder reranker (leave empty for fast hybrid Dense + BM25 RRF k=60)
+# model = ""
+#
+# Advanced Memory Maintenance (PROJECT.md / USER.md). Off by default; enabling is GLOBAL (all projects).
+# Key names matter: `min_interval_hours` and `output_file` (NOT interval_hours / output_path).
+# Custom instructions are prompt FILES via [prompts], not an inline `instructions` string.
+# [plugins.claude-code.project_review]
+# enabled = true
+# min_interval_hours = 12
+# [plugins.claude-code.user_profile]
+# enabled = true
+# min_interval_hours = 24

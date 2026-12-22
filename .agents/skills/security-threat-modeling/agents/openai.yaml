@@ -1,0 +1,6 @@
+interface:
+  display_name: "Security Threat Modeling"
+  short_description: "STRIDE threat modeling, trust boundary mapping, and risk scoring across web/mobile/API stacks"
+  default_prompt: "Use $security-threat-modeling to analyze trust boundaries, perform a repo-grounded STRIDE threat model, and generate a prioritized risk register for this architecture or feature."
+policy:
+  allow_implicit_invocation: true

@@ -3,7 +3,7 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue)](https://www.python.org/downloads/)
 [![GitHub Release](https://img.shields.io/github/v/release/studentdotai/Nautical-Graph-Toolkit)](https://github.com/studentdotai/Nautical-Graph-Toolkit/releases)
-[![Changelog](https://img.shields.io/badge/changelog-keep%20a%20changelog-blue)](docs/project/changelog.md)
+[![Changelog](https://img.shields.io/badge/changelog-keep%20a%20changelog-blue)](documentation/project/changelog.md)
 [![Open Collective](https://img.shields.io/badge/Open%20Collective-vectornautical-blueviolet)](https://opencollective.com/vectornautical)
 
 A comprehensive maritime analysis toolkit for converting NOAA S-57 Electronic Navigational Charts (ENC) into analysis-ready geospatial formats, generating intelligent maritime routing networks, and performing advanced vessel route optimization.
@@ -70,7 +70,7 @@ This toolkit transforms raw S-57 chart data into production-ready geospatial dat
 - Git installed
   - Windows: https://git-scm.com/download/win
 
-**Note for Windows PowerShell users:** If you prefer PowerShell over Miniforge Prompt and encounter issues with `mamba` commands not being recognized, see [Windows PowerShell & Mamba Issues](docs/reference/troubleshooting.md#windows-powershell--mamba-issues) for the fix.
+**Note for Windows PowerShell users:** If you prefer PowerShell over Miniforge Prompt and encounter issues with `mamba` commands not being recognized, see [Windows PowerShell & Mamba Issues](documentation/reference/troubleshooting.md#windows-powershell--mamba-issues) for the fix.
 
 #### Clone and Install
 
@@ -110,9 +110,9 @@ uv pip install -e .
 python -c "from nautical_graph_toolkit import S57Base; print('✓ Installation successful')"
 ```
 
-See [INSTALL.md](docs/getting-started/install.md) for detailed troubleshooting and platform-specific guides.
+See [INSTALL.md](documentation/getting-started/install.md) for detailed troubleshooting and platform-specific guides.
 
-**⚠️ Windows Users:** If you encounter issues with Mamba/Conda commands in PowerShell (command not recognized, scripts disabled, etc.), see the [Windows PowerShell & Mamba Issues](docs/reference/troubleshooting.md#windows-powershell--mamba-issues) troubleshooting section.
+**⚠️ Windows Users:** If you encounter issues with Mamba/Conda commands in PowerShell (command not recognized, scripts disabled, etc.), see the [Windows PowerShell & Mamba Issues](documentation/reference/troubleshooting.md#windows-powershell--mamba-issues) troubleshooting section.
 
 #### GDAL Installation
 
@@ -127,7 +127,7 @@ python -c "from osgeo import gdal; print(f'✓ GDAL {gdal.__version__} installed
 
 **⚠️ Important:** Do NOT install GDAL via pip (`pip install gdal`). This will conflict with the Conda installation and cause version mismatches.
 
-If you encounter GDAL issues, see [INSTALL.md](docs/getting-started/install.md) for troubleshooting.
+If you encounter GDAL issues, see [INSTALL.md](documentation/getting-started/install.md) for troubleshooting.
 
 #### PostGIS Database Setup (Optional, for production workflows)
 
@@ -152,7 +152,7 @@ docker-compose up -d
 python -c "from sqlalchemy import create_engine; engine = create_engine('postgresql://postgres:postgres@localhost:5433/enc_db'); print('✓ PostGIS connected')"
 ```
 
-See [INSTALL.md Section 4](docs/getting-started/install.md#4-docker-postgis-setup) for complete platform-specific configuration and troubleshooting.
+See [INSTALL.md Section 4](documentation/getting-started/install.md#4-docker-postgis-setup) for complete platform-specific configuration and troubleshooting.
 
 ### Quick Start Example
 
@@ -171,13 +171,13 @@ The launcher provides autocomplete port search, dry-run preview, config file sel
 
 ---
 
-**Interactive Examples**: See the [Jupyter Notebooks](docs/notebooks/) for 17+ working examples covering:
+**Interactive Examples**: See the [Jupyter Notebooks](documentation/notebooks/) for 17+ working examples covering:
 - ENC data import and conversion
 - Graph creation (BaseGraph, FineGraph, H3Graph)
 - Route optimization with A* pathfinding
 - Weighted graph construction and vessel constraints
 
-**Complete Workflow**: For a step-by-step walkthrough, see the [Quick Start Workflow Guide](docs/getting-started/workflow-quickstart.md).
+**Complete Workflow**: For a step-by-step walkthrough, see the [Quick Start Workflow Guide](documentation/getting-started/workflow-quickstart.md).
 
 **Command-line Workflows**:
 ```bash
@@ -190,11 +190,11 @@ python scripts/maritime_graph_geopackage_workflow.py
 
 ## ⚡ Performance Benchmarks
 
-Real-world performance analysis from production testing (May 2026). Based on 50 complete workflow runs across 5 maritime routes on AMD Strix Halo (128 GB unified memory), Ubuntu 24.04. Full breakdown: [Technical Specifications](docs/reference/technical-specs.md).
+Real-world performance analysis from production testing (May 2026). Based on 50 complete workflow runs across 5 maritime routes on AMD Strix Halo (128 GB unified memory), Ubuntu 24.04. Full breakdown: [Technical Specifications](documentation/reference/technical-specs.md).
 
 ### Total Processing Time - Backend Comparison
 
-![Total Processing Time](docs/assets/Total%20processing.svg)
+![Total Processing Time](documentation/assets/Total%20processing.svg)
 
 **Key Findings:**
 - 📊 **Backend choice is scale-dependent**: GeoPackage matches or beats PostGIS up to ~1.37M edges; PostGIS wins at 3M+ edges (2.5-3.2× faster)
@@ -205,7 +205,7 @@ Real-world performance analysis from production testing (May 2026). Based on 50 
 
 ### Scaling Performance Analysis
 
-![Performance per Million Nodes](docs/assets/Total%20processing%20per%20Million%20Nodes.svg)
+![Performance per Million Nodes](documentation/assets/Total%20processing%20per%20Million%20Nodes.svg)
 
 **Head-to-Head Backend Comparison (matched node counts):**
 
@@ -271,7 +271,7 @@ Performance may vary ±20-35% based on system state, concurrent operations, and 
 
 ### Pipeline Step 1: Base Graph Creation (0.3 NM Grid)
 
-![Base Graph Performance](docs/assets/Base%20Graph.svg)
+![Base Graph Performance](documentation/assets/Base%20Graph.svg)
 
 **Analysis:**
 - Performance ranges from 8-122s depending on route extent (bounding box area)
@@ -282,7 +282,7 @@ Performance may vary ±20-35% based on system state, concurrent operations, and 
 
 ### Pipeline Step 2: Fine Graph Refinement (H3 Hexagonal & Fine Grid)
 
-![Fine Graph Performance](docs/assets/Fine%20Graph.svg)
+![Fine Graph Performance](documentation/assets/Fine%20Graph.svg)
 
 **Analysis:**
 - **H3 Hexagonal:** 5-10× slower than FINE grid (complex geometry generation)
@@ -294,7 +294,7 @@ Performance may vary ±20-35% based on system state, concurrent operations, and 
 
 ### Pipeline Step 3: Graph Weighting & Directional Conversion
 
-![Weighted Graph Performance](docs/assets/Weighted%20%26%20Directional%20Graph.svg)
+![Weighted Graph Performance](documentation/assets/Weighted%20%26%20Directional%20Graph.svg)
 
 **Analysis — THE CRITICAL BOTTLENECK:**
 - **Dominates total time:** 33-86% of entire pipeline (median ~59%)
@@ -311,7 +311,7 @@ Performance may vary ±20-35% based on system state, concurrent operations, and 
 
 ### Pipeline Step 4: Pathfinding Execution (A* Algorithm)
 
-![Pathfinding Performance](docs/assets/Pathfinding%20Process.svg)
+![Pathfinding Performance](documentation/assets/Pathfinding%20Process.svg)
 
 **Analysis:**
 - **Graph loading:** Dominates this step (83-85% of time)
@@ -355,7 +355,7 @@ Performance may vary ±20-35% based on system state, concurrent operations, and 
 
 We have a comprehensive public roadmap that outlines our development journey from foundation to production-ready QGIS integration.
 
-**Current Status**: v0.1.5 Released ✅ (May 2026)
+**Current Status**: v0.1.6 Released ✅ (December 2026)
 
 **Near-term Goals** (v0.2.0 PyTorch Integration):
 - Transition to QGIS 4.0 compatible libraries
@@ -371,7 +371,7 @@ We have a comprehensive public roadmap that outlines our development journey fro
 
 **Development Note**: This is a part-time project developed between sea contracts. Timelines are flexible and availability-dependent. Community contributions welcome starting with v0.2.0!
 
-➡️ **[View the Full Project Roadmap](docs/project/roadmap.md)** for detailed version plans, dependencies, and contribution opportunities.
+➡️ **[View the Full Project Roadmap](documentation/project/roadmap.md)** for detailed version plans, dependencies, and contribution opportunities.
 
 ---
 
@@ -382,11 +382,11 @@ We have a comprehensive public roadmap that outlines our development journey fro
 Built with **MkDocs** using the Material theme.
 
 ### User Guides
-- **[Setup Guide](docs/getting-started/setup.md)** - Detailed installation and configuration for all backends
-- **[Quick Start Workflow](docs/getting-started/workflow-quickstart.md)** - 5-minute introduction
-- **[PostGIS Guide](docs/user-guides/workflow-postgis-guide.md)** - Production-scale setup
-- **[GeoPackage Guide](docs/user-guides/workflow-geopackage-guide.md)** - Portable single-file setup
-- **[Jupyter Notebooks](docs/notebooks/)** - 17 interactive examples and tutorials
+- **[Setup Guide](documentation/getting-started/setup.md)** - Detailed installation and configuration for all backends
+- **[Quick Start Workflow](documentation/getting-started/workflow-quickstart.md)** - 5-minute introduction
+- **[PostGIS Guide](documentation/user-guides/workflow-postgis-guide.md)** - Production-scale setup
+- **[GeoPackage Guide](documentation/user-guides/workflow-geopackage-guide.md)** - Portable single-file setup
+- **[Jupyter Notebooks](documentation/notebooks/)** - 17 interactive examples and tutorials
 
 ### Preview Documentation Locally
 
@@ -399,7 +399,7 @@ mkdocs serve
 ENABLE_GIT_REVISION=false mkdocs serve
 ```
 
-> **Note**: If you encounter `git-revision-date-localized` plugin errors, use the second command above or see [Documentation Build Issues](docs/reference/troubleshooting.md#documentation-build-issues) in the troubleshooting guide.
+> **Note**: If you encounter `git-revision-date-localized` plugin errors, use the second command above or see [Documentation Build Issues](documentation/reference/troubleshooting.md#documentation-build-issues) in the troubleshooting guide.
 
 Deployment to GitHub Pages is automated via CI/CD on version tags.
 
@@ -481,8 +481,8 @@ converter.convert_by_enc()
 ### Build a Maritime Routing Graph
 
 For complete step-by-step guides, see:
-- [PostGIS Workflow Guide](docs/user-guides/workflow-postgis-guide.md)
-- [GeoPackage Workflow Guide](docs/user-guides/workflow-geopackage-guide.md)
+- [PostGIS Workflow Guide](documentation/user-guides/workflow-postgis-guide.md)
+- [GeoPackage Workflow Guide](documentation/user-guides/workflow-geopackage-guide.md)
 
 Graph creation is done via the workflow scripts:
 ```bash
@@ -495,7 +495,7 @@ python scripts/maritime_graph_geopackage_workflow.py
 
 ### Find Optimal Vessel Route
 
-The toolkit provides A* pathfinding via the `AstarMaritimeSmooth` class with three-pass routing (A* scout → Dijkstra corridor → string-pulling). See the [Weighted Workflow Example](docs/user-guides/weights-workflow-example.md) for a complete working example.
+The toolkit provides A* pathfinding via the `AstarMaritimeSmooth` class with three-pass routing (A* scout → Dijkstra corridor → string-pulling). See the [Weighted Workflow Example](documentation/user-guides/weights-workflow-example.md) for a complete working example.
 
 ```python
 from nautical_graph_toolkit.core.pathfinding_lite import AstarMaritimeSmooth
@@ -562,17 +562,17 @@ Full dependency list in [requirements.txt](requirements.txt)
 ## 🧪 Testing
 
 ```bash
-# Run all tests
+# Run the unit tests (no database needed); add -n auto to run them in parallel
 pytest
 
 # Run specific test file
-pytest tests/core/test_s57_converter.py
+pytest tests/core/weights/test_static_weights.py
 
-# Run with real S-57 data (integration tests)
-pytest tests/core__real_data/
+# Run with real S-57 data and PostGIS (integration tests, on request only)
+pytest -m integration -p no:randomly tests/core_integ
 
 # Verbose output with coverage
-pytest -v --cov=nautical_graph_toolkit
+pytest -v --cov
 ```
 
 Test data for S-57 files is included in `tests/data/ENC_ROOT/`
@@ -593,7 +593,7 @@ Want to validate your installation or skip lengthy data processing? We provide a
 - ✅ Learn from production-quality examples
 - ✅ Benchmark performance against reference implementations
 
-See [data/DATA_GUIDE.md](docs/user-guides/data-guide.md#-pre-generated-examples--large-datasets-pcloud-repository) for detailed file descriptions and download instructions.
+See [data/DATA_GUIDE.md](documentation/user-guides/data-guide.md#-pre-generated-examples--large-datasets-pcloud-repository) for detailed file descriptions and download instructions.
 
 ## 📁 Project Structure
 
@@ -603,7 +603,7 @@ nautical-graph-toolkit/
       core/                # S-57 conversion & graph classes
       utils/               # Database connectors, utilities
       data/                # S-57 reference data & configs
-   docs/                    # Documentation
+   documentation/                    # Documentation
       getting-started/     # Setup, install, quickstart
       user-guides/         # Workflow guides, data & scripts guides
       notebooks/           # Jupyter tutorials (15+)
@@ -649,7 +649,7 @@ AGPL-3.0 means:
 
 ## 🤝 Contributing
 
-**Note:** This project is currently in active early development (v0.1.5). We will begin accepting community contributions starting with **v0.2.0** as the codebase stabilizes and comprehensive contribution guidelines are established. See the [Roadmap](#-roadmap) for timeline details.
+**Note:** This project is currently in active early development (v0.1.6). We will begin accepting community contributions starting with **v0.2.0** as the codebase stabilizes and comprehensive contribution guidelines are established. See the [Roadmap](#-roadmap) for timeline details.
 
 In the meantime, you can:
 - Report bugs or request features on [GitHub Issues](https://github.com/studentdotai/Nautical-Graph-Toolkit/issues)
@@ -680,7 +680,7 @@ While the core development is a one-person effort carried out part-time (often a
 
 ### Flagship Product: Nautical Graph Toolkit
 
-Our first step toward this vision is the **Nautical Graph Toolkit (v0.1.5)**. It is an open-source engine designed to bridge the gap between raw hydrographic data (S-57 ENCs) and intelligent routing. It transforms static charts into vessel-aware, weighted graphs, allowing developers and mariners to analyze the marine environment without the barriers of legacy software.
+Our first step toward this vision is the **Nautical Graph Toolkit (v0.1.6)**. It is an open-source engine designed to bridge the gap between raw hydrographic data (S-57 ENCs) and intelligent routing. It transforms static charts into vessel-aware, weighted graphs, allowing developers and mariners to analyze the marine environment without the barriers of legacy software.
 
 ### Why We Need Your Support: The Hardware Fund
 
@@ -710,9 +710,9 @@ The maritime sector is built on strict regulations and certified "black box" sys
 ## 💬 Support
 
 - **Issues**: Report bugs or request features on [GitHub Issues](https://github.com/studentdotai/Nautical-Graph-Toolkit/issues)
-- **Changelog**: See [CHANGELOG.md](docs/project/changelog.md) for release notes and version history
-- **Documentation**: See [docs/](docs/) for detailed guides
-- **Notebooks**: Check [docs/notebooks/](docs/notebooks/) for examples
+- **Changelog**: See [CHANGELOG.md](documentation/project/changelog.md) for release notes and version history
+- **Documentation**: See [documentation/](documentation/) for detailed guides
+- **Notebooks**: Check [documentation/notebooks/](documentation/notebooks/) for examples
 
 ---
 

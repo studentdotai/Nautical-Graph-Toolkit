@@ -1,0 +1,54 @@
+{
+  "story_id": "STORY-108",
+  "title": "Check a release against real PostGIS",
+  "sprint_id": "SPRINT-01",
+  "parent_prd": "PRD-2026-001",
+  "class_of_service": "standard",
+  "complexity": "medium",
+  "surfaces": [
+    "backend",
+    "database",
+    "infra"
+  ],
+  "capabilities": [
+    "chart-attributes",
+    "test-graphs",
+    "test-safety",
+    "weights-workflow"
+  ],
+  "why": "No command can check a release against PostGIS today: five test files (62 tests) are switched off because they could replace real tables, the two chart conversion tests are manual scripts, and the buffer tests pass without comparing PostGIS because their SQL names the fixed schema `graph`, which does not contain the test graph.",
+  "what_changes": [
+    "**ADDED**: the integration tests cover directional weights, dynamic weights and chart conversion, including PostGIS; `scripts/build_test_graphs.sh` creates the test graphs",
+    "**MODIFIED**: static weighting of a GeoPackage in `sql` mode reports how many edges each layer changed, instead of `-1`, and counts the applied layers correctly. `get_layer` reads layers without geometry, such as `dsid`, from every backend, and can filter `dsid` by chart name. From SpatiaLite it now also returns the columns that hold lists of numbers, such as `mask` and `name_rcid`. Chart names given as a filter are never run as SQL in GeoPackage and SpatiaLite. The five integration test files that were switched off run again and write only to test schemas"
+  ],
+  "requirements": {
+    "chart-attributes": {
+      "added": [
+        "Read layers without geometry",
+        "Same columns from every backend"
+      ]
+    },
+    "test-graphs": {
+      "modified": [
+        "Generate matching test graphs"
+      ]
+    },
+    "test-safety": {
+      "added": [
+        "Check a release against real PostGIS"
+      ],
+      "modified": [
+        "Integration tests skip safely"
+      ]
+    },
+    "weights-workflow": {
+      "added": [
+        "Report how many edges each layer changed"
+      ]
+    }
+  },
+  "lessons": [],
+  "git_branch": "story/STORY-108",
+  "archive_folder": "2026-12-22-STORY-108",
+  "archived_at": "2026-12-21T22:24:51Z"
+}

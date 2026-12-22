@@ -1,0 +1,6 @@
+interface:
+  display_name: "Skill Security Scanner"
+  short_description: "Scan third-party agent skills for prompt injection, malicious scripts and excessive permissions"
+  default_prompt: "Use $skill-scanner to scan this skill directory for security issues before it is installed."
+policy:
+  allow_implicit_invocation: true

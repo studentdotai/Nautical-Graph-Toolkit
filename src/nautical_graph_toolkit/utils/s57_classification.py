@@ -23,6 +23,7 @@ encapsulating navigation risk, cost, and other attributes for pathfinding.
 
 import csv
 import logging
+import math
 import os
 from enum import Enum
 from typing import Tuple, Optional, Dict, Any
@@ -392,6 +393,10 @@ class S57Classifier:
                     category = row['Category'].strip()
                     risk_multiplier = float(row['RiskMultiplier'])
                     buffer_meters = float(row['BufferMeters'])
+                    # nan would spread into edge weights; inf and negative numbers have no meaning here
+                    for field, value in (('RiskMultiplier', risk_multiplier), ('BufferMeters', buffer_meters)):
+                        if not math.isfinite(value) or value < 0:
+                            raise ValueError(f"{field} must be a finite number of 0 or more, got '{row[field]}'")
                     description = row['Description'].strip()
 
                     # Convert NavClassValue to NavClass enum
@@ -632,6 +637,14 @@ class S57Classifier:
                         f.write(f"    - {acronym:8s}: {desc}\n")
 
         logger.info(f" Successfully generated summary file: {output_filename}")
+
+
+# Lookups (get_classification, import_learned_multipliers, the CSV loader) all use
+# upper-case acronyms; some default entries were written in lower case and were
+# therefore unreachable via ``layer_name.upper()``. Normalize once at import time.
+S57Classifier._DEFAULT_CLASSIFICATION_DB = {
+    _acronym.upper(): _entry for _acronym, _entry in S57Classifier._DEFAULT_CLASSIFICATION_DB.items()
+}
 
 
 if __name__ == "__main__":

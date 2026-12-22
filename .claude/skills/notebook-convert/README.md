@@ -1,177 +1,163 @@
-# Notebook Conversion Skill
+# notebook-convert
 
-Python-based skill for managing Jupyter notebook development workflows in the Maritime Graph Toolkit.
+Work on Jupyter notebooks in a git-ignored `dev/` sandbox, convert them to `.py` or `.md`, diff the sandbox against the source, and merge changes back with a backup.
 
-## Quick Start
+This README is for people. Agents read [SKILL.md](SKILL.md).
+
+## Quick start
+
+In Claude Code, install the `vn` plugin once, then use the slash commands:
+
+```text
+/plugin marketplace add /path/to/agent-skills-vn
+/plugin install vn@agent-skills-vn
+```
+
+```text
+/vn:nb-list                                   # what notebooks exist
+/vn:nb-check --notebook-name "postgis"        # preview (dry run)
+/vn:nb-convert --notebook-name "postgis"      # copy into dev/
+/vn:nb-sync --notebook-name "postgis"         # diff dev/ against source
+/vn:nb-sync --notebook-name "postgis" --merge --merge-direction dev-to-source
+/vn:nb-cleanup                                # delete dev/ when done
+```
+
+The commands preview before writing and ask before merging or deleting.
+
+Without Claude Code, run the script directly from the project root (use `.agents/skills/...` if the skill was installed there):
 
 ```bash
-# List available notebooks
-python .claude/skills/notebook-convert/nb_convert.py --list
-
-# Convert specific notebooks
-python .claude/skills/notebook-convert/nb_convert.py --notebook-name "graph_PostGIS"
-
-# Convert all notebooks
-python .claude/skills/notebook-convert/nb_convert.py --all
-
-# Preview conversion (dry run)
-python .claude/skills/notebook-convert/nb_convert.py --check
-
-# Clean up dev directory
-python .claude/skills/notebook-convert/nb_convert.py --cleanup
+python .claude/skills/notebook-convert/scripts/nb_convert.py --list
 ```
 
-## Installation
-No installation required - script uses Python standard library only.
-**Requirements:**
-- Python 3.7+
-- Standard library modules: `pathlib`, `datetime`, `argparse`, `shutil`
+## Requirements
 
-## Usage
-### Via Python Script
-```bash
-cd /path/to/Nautical-Graph-Toolkit
-python .claude/skills/notebook-convert/nb_convert.py [OPTIONS]
-```
+- Python 3.10 or newer. The standard library is enough.
+- `jupyter nbconvert` is used when installed. Without it, the script uses a built-in converter.
+- Add the sandbox folder to `.gitignore`:
 
-### Via Slash Commands (in Claude)
-```bash
-/dev:nb-convert --notebook-name "weighted"
-/dev:nb-cleanup
-/dev:nb-check
-/dev:nb-list
-```
-## Options Reference
+  ```gitignore
+  docs/notebooks/dev/
+  ```
 
-### Operation Flags
+## Slash commands
 
-| Flag | Description | Example |
+| Command | Script call | Writes files? |
 | --- | --- | --- |
-| `--all` | Convert all notebooks | `python nb_convert.py --all` |
-| `--notebook-name PATTERN` | Convert matching notebooks | `python nb_convert.py --notebook-name "graph"` |
-| `--cleanup` | Remove dev directory | `python nb_convert.py --cleanup` |
-| `--check` | Dry run (preview) | `python nb_convert.py --check` |
-| `--list` | List all notebooks | `python nb_convert.py --list` |
-| `--sync` | Compare dev files with source notebooks | `python nb_convert.py --sync` |
-| `--yes` | Skip confirmations | `python nb_convert.py --cleanup --yes` |
+| `/vn:nb-list` | `--list` | No |
+| `/vn:nb-check` | `--check [--notebook-name P \| --all]` | No |
+| `/vn:nb-convert` | `--notebook-name P \| --all [--to-python \| --to-markdown] [--strip-outputs]` | Yes, in `dev/` |
+| `/vn:nb-sync` | `--sync [--merge --merge-direction D]` | Only with `--merge` |
+| `/vn:nb-cleanup` | `--cleanup --yes` (after a `--check` preview) | Deletes `dev/` |
 
-### Format Options
+## Script options
 
-| Flag | Description | Example |
-| --- | --- | --- |
-| `--to-python` | Convert to Python script format | `python nb_convert.py --all --to-python` |
-| `--to-markdown` | Convert to Markdown format | `python nb_convert.py --all --to-markdown` |
-| `--strip-outputs` | Exclude output cells from Markdown conversion | `python nb_convert.py --all --to-markdown --strip-outputs` |
+| Flag | What it does |
+| --- | --- |
+| `--list` | List notebooks in the source folder |
+| `--check` | Dry run. Works with convert, `--sync --merge` and `--cleanup` |
+| `--notebook-name PATTERN` | Case-insensitive substring match, e.g. `"postgis"` matches `graph_PostGIS_v2.ipynb` |
+| `--all` | Every notebook |
+| `--to-python` | Write a percent-format `.py` (`# %%` cells) instead of `.ipynb` |
+| `--to-markdown` | Write `.md` instead of `.ipynb` |
+| `--strip-outputs` | Drop outputs and execution counts (`.md` and `.ipynb`) |
+| `--sync` | Diff each `dev/` file against its source, converted to the same format |
+| `--merge` | With `--sync`: merge files that differ |
+| `--merge-direction` | `dev-to-source`, `source-to-dev` or `auto` (default; uses timestamps, refuses ties) |
+| `--force-merge` | Merge even when `auto` cannot decide |
+| `--no-backup` | Skip the source snapshot before a `dev-to-source` merge |
+| `--max-diff-lines N` | Limit the diff preview (default 50) |
+| `--cleanup` | Delete the `dev/` folder |
+| `--yes`, `-y` | Skip confirmation prompts |
+| `--json` | JSON output for `--list` and `--sync` |
+| `--project-root`, `--source-dir`, `--dev-dir` | Override paths. Source defaults to `docs/notebooks/`, then `notebooks/`; dev defaults to `<source>/dev` |
 
-### Sync & Merge Options
+In a shell with no terminal attached (an agent, CI), `--cleanup` and `--merge` exit with an error instead of prompting. Pass `--yes` once you have checked the preview.
 
-| Flag | Description | Example |
-| --- | --- | --- |
-| `--merge` | Enable merge mode during sync | `python nb_convert.py --sync --merge` |
-| `--merge-direction` | Specify merge direction: `dev-to-source`, `source-to-dev`, or `auto` (default) | `python nb_convert.py --sync --merge --merge-direction dev-to-source` |
-| `--force-merge` | Force merge even if timestamps suggest otherwise | `python nb_convert.py --sync --merge --force-merge` |
-| `--show-diff` | Show diff output during sync (default: true) | `python nb_convert.py --sync --show-diff` |
-| `--max-diff-lines` | Limit diff output lines (default: 50) | `python nb_convert.py --sync --max-diff-lines 20` |
-## Directory Structure
-```
+## Folder layout
+
+```text
 docs/notebooks/
-├── graph_PostGIS_v2.ipynb                    # Source (git-tracked)
-├── graph_weighted_directed_PostGIS_v2.ipynb  # Source
-├── ...
-└── dev/                                      # Dev copies (git-ignored)
-    ├── README.md                             # Usage guide
-    ├── NB_CHANGELOG.md                       # Conversion log
-    └── *.ipynb                               # Working copies
+├── graph_PostGIS_v2.ipynb          # source, tracked in git
+└── dev/                            # sandbox, git-ignored
+    ├── README.md                   # created on first use
+    ├── NB_CHANGELOG.md             # log of every conversion and merge
+    ├── .backups/                   # source snapshots taken before dev-to-source merges
+    │   └── graph_PostGIS_v2.bak.20261217_161827.ipynb
+    ├── graph_PostGIS_v2.ipynb
+    └── graph_PostGIS_v2.py
 ```
 
-## Workflow
-1. **List available notebooks**
-```bash
-/dev:nb-list
-```
-2. **Preview what will be converted**
-3. **Convert notebooks**
-```bash
-/dev:nb-convert --notebook-name "weighted"
-```
-4. **Edit in dev directory** - notebooks are in `docs/notebooks/dev/`
-5. **Apply changes to originals** - copy validated changes back manually
-6. **Clean up when done**
-```bash
-/dev:nb-cleanup 
+## Example output
+
+List:
+
+```text
+Available notebooks in docs/notebooks:
+  1. graph_PostGIS_v2.ipynb
+  2. import_s57.ipynb
+
+Total: 2 notebook(s)
 ```
 
-## Examples
+Dry run. `[NEW]` means not in `dev/` yet; `[EXISTS]` means converting will overwrite the sandbox copy:
 
-### Convert all PostGIS notebooks as .ipynb
-```bash
-python nb_convert.py --notebook-name "postgis"
+```text
+[DRY-RUN] Would convert 1 notebook(s) as .ipynb:
+
+  [NEW] graph_PostGIS_v2.ipynb -> dev/graph_PostGIS_v2.ipynb
 ```
 
-### Convert all PostGIS notebooks to Python scripts
-```bash
-python nb_convert.py --notebook-name "postgis" --to-python
+Sync. The source is converted to the sandbox file's format before diffing:
+
+```text
+[SYNC] graph_PostGIS_v2.py
+============================================================
+  [DIFF] Files differ (9 diff lines)
+  --- source/graph_PostGIS_v2.ipynb
+  +++ dev/graph_PostGIS_v2.py
+  @@ -5,5 +5,5 @@
+   # %% (Cell 2)
+  -backend = 'postgis'
+  +backend = 'spatialite'
 ```
 
-### Convert all notebooks to Markdown (without outputs)
-```bash
-python nb_convert.py --all --to-markdown --strip-outputs
+Merge:
+
+```text
+[MERGE] Direction mode: dev-to-source
+  [BACKUP] Saved source snapshot to .backups/graph_PostGIS_v2.bak.20261217_161827.ipynb
+  [OK] Merged dev/graph_PostGIS_v2.ipynb -> graph_PostGIS_v2.ipynb
+  [INFO] Manual cell merge required for converted .py file:
+         1. Review changes in dev/graph_PostGIS_v2.py
+         2. Apply cell updates to graph_PostGIS_v2.ipynb
 ```
 
-### Check what would be converted (dry run)
-```bash
-python nb_convert.py --check
-```
+Status markers: `[OK]` done, `[DIFF]` files differ, `[SKIP]` nothing to merge, `[DRY-RUN]` preview only, `[BACKUP]` snapshot saved, `[WARN]` needs attention, `[ERR]` failed.
 
-### Sync and compare notebooks
-```bash
-# Show differences between dev and source
-python nb_convert.py --sync --notebook-name "graph"
+## Merging by format
 
-# Merge dev changes back to source
-python nb_convert.py --sync --notebook-name "graph" --merge --merge-direction dev-to-source
+| Sandbox file | dev-to-source | source-to-dev |
+| --- | --- | --- |
+| `.ipynb` | Copied over the source, after a backup | Copied from the source |
+| `.py` / `.md` | Not automatic: apply the diff to the `.ipynb` cells by hand | Reconverted from the source |
 
-# Refresh dev from source (discard dev changes)
-python nb_convert.py --sync --notebook-name "graph" --merge --merge-direction source-to-dev
-```
+## Typical session
 
-### Clean up (no confirmation)
-```bash
-python nb_convert.py --cleanup --yes
-```
-### Safety Features
-- ✅ Confirmation prompts before destructive operations
-- ✅ Dry run mode to preview changes
-- ✅ Changelog tracking for audit trail
-- ✅ Auto-generated documentation
-- ✅ Case-insensitive pattern matching
-- ✅ Graceful error handling
+1. `/vn:nb-list` and `/vn:nb-check --notebook-name "weighted"`.
+2. `/vn:nb-convert --notebook-name "weighted"`.
+3. Edit and run the copies in `docs/notebooks/dev/`.
+4. `/vn:nb-sync --notebook-name "weighted"` to review the changes.
+5. `/vn:nb-sync --notebook-name "weighted" --merge --merge-direction dev-to-source` to promote them, or `source-to-dev` to throw them away.
+6. `/vn:nb-cleanup`.
 
-## Testing
+## Caveats
 
-**Status: Pending implementation** - Unit tests for sync/merge logic and format conversion need to be added. Future work will include pytest test suite to validate:
-- Pattern matching and notebook discovery
-- Format conversion accuracy (.ipynb → .py → .md)
-- Sync/merge operations with various file formats
-- Timestamp-based auto-detection logic
-- Error handling and edge cases
+- `--cleanup` deletes `dev/.backups/` too. Copy out any backup you want to keep first.
+- `.ipynb` diffs compare the raw JSON, so notebooks saved on a single line show one large changed line.
+- There is no conflict detection: if both the source and the sandbox changed, pick the direction yourself and check the diff.
 
-## Git Integration
-### Add to your .gitignore:
-```
-# Notebook development directory
-docs/notebooks/dev/
-```
+## More detail
 
-## Summary Table
-
-| File | Type | Purpose |
-|------|------|---------|
-| `nb_convert.py` | Python Script | Main conversion logic (already complete ✅) |
-| `README.md` | Documentation | User guide for developers |
-| `SKILL.md` | LLM Context | Helps Claude understand when/how to use |
-| `nb-convert.md` | Slash Command | Handler for `/dev:nb-convert` command |
-| `nb-list.md` | Slash Command | Handler for `/dev:nb-list` command |
-| `nb-check.md` | Slash Command | Handler for `/dev:nb-check` command |
-| `nb-cleanup.md` | Slash Command | Handler for `/dev:nb-cleanup` command |
-| `nb-sync.md` | Slash Command | Handler for `/dev:nb-sync` command |
+- [references/conversion-and-format-workflows.md](references/conversion-and-format-workflows.md): formats, output stripping, paths, converter fallbacks.
+- [references/sync-diff-and-merge-safety.md](references/sync-diff-and-merge-safety.md): diffs, timestamp ties, restoring from backups, manual `.py`/`.md` merges.

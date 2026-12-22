@@ -1,336 +1,84 @@
-# Claude Code Project Guide
+# Project Technical Guide (`dev/rules/CLAUDE.md`)
 
-Comprehensive project knowledge for Claude Code when working with the Nautical Graph Toolkit.
+> **Project-local rules take precedence over this file:** `/dev/rules-local/CLAUDE.md`
+
+Comprehensive project-specific technical knowledge for AI coding agents working in **Nautical Graph Toolkit**.
 
 ## File Purpose & Navigation
 
-This file provides **project-specific technical knowledge** about the Nautical Graph Toolkit. It focuses on:
-- Architecture, dependencies, and technical constraints
-- Domain knowledge (S-57, maritime, GIS concepts)
-- Configuration and setup requirements
-- Performance characteristics and tradeoffs
-- Code examples and common workflows
-
-**For behavioral guidelines and operational procedures**, see `/dev/rules/AGENTS.md`.
-
-**Reading order**: Start here for project understanding, then AGENTS.md for how to work with the codebase.
+This file provides **project-specific technical knowledge (`WHAT`)** about **Nautical Graph Toolkit**:
+- **For behavioral guidelines and operational procedures (`HOW/WHEN`)**: See `/dev/rules/AGENTS.md`
+- **For coding conventions and security standards**: See `/dev/rules/CODE_STANDARDS.md`
+- **For build, test, and Scrumban task workflows**: See `/dev/rules/WORKFLOW.md`
+- **For AST file-by-file symbol skeletons**: See `/.memsearch/memory/REPO_MAP.md`
 
 ## Project Identity
 
-- **Company**: Vector Nautical (OpenCollective organization)
-- **Product Name**: Nautical-Graph-Toolkit (NGT)
-- **Future Vision**: Route Assistant (NGT 1.0 - Backend + UI + ML)
-- **Version**: 0.1.1 (released January 2026)
-- **Purpose**: Comprehensive maritime analysis toolkit for converting NOAA S-57 Electronic Navigational Charts (ENC) into analysis-ready geospatial formats, generating intelligent maritime routing networks, and performing advanced vessel route optimization
-- **License**: AGPL-3.0-only
-- **Author**: Viktor Kolbasov <contact@studentdotai.com>
-- **Repository**: https://github.com/studentdotai/Nautical-Graph-Toolkit
-- **Python**: 3.11+ required (3.12+ planned for v0.5.0+ with PyTorch/CUDA)
+- **Product Name**: Nautical Graph Toolkit
+- **Version**: 0.1.0
+- **Purpose**: A comprehensive maritime analysis toolkit for converting NOAA S-57 Electronic Navigational Charts (ENC) into analysis-ready geospatial formats, generating intelligent maritime routing networks, and performing advanced vessel route optimization. Convert ENC data • Build maritime routing networks • Optimize vessel passages
+- **License**: AGPL-3.0
+- **Runtime**: Python 3.10+
 
-**Naming Convention**: See [NAMING_CONVENTION.md](./NAMING_CONVENTION.md) for proper usage of "Vector Nautical" (company), "Nautical-Graph-Toolkit" (product), and "Route Assistant" (future vision).
+## Core Architecture (`REPO_MAP.md` Summary)
 
-## Documentation and API Accuracy
+The repository is organized into the following structural layers (see `/.memsearch/memory/REPO_MAP.md` for complete AST class and function signatures):
 
-**CRITICAL:** Always use the docs7-agent to ensure accurate, up-to-date library documentation and code examples:
-
-- Launch docs7-agent via Task tool when working with external libraries (GDAL, GeoPandas, SQLAlchemy, Pydantic, etc.)
-- Prioritize docs7-agent's real-time documentation over potentially outdated training data
-- Verify API methods and parameters against current library versions
-- Use docs7-agent especially when implementing new features or debugging library-specific issues
-
-See `.claude/skills/context7-usage/SKILL.md` for detailed guidance.
-
-**Behavioral guidelines for docs7-agent usage**: See `/dev/rules/AGENTS.md` for when to proactively use docs7-agent.
-
-## Core Architecture
-
-The project follows a three-layer architecture:
-
-### Core Layer (`src/nautical_graph_toolkit/core/`)
-
-Main conversion and data processing classes:
-
-- **S57Base**: Simple one-to-one ENC conversions using gdal.VectorTranslate
-- **S57Advanced**: Optimized feature-level conversions with ENC source stamping, batch processing, and memory management
-- **ENCDataFactory**: Factory for creating ENC data objects and accessing layers
-- **S57Updater**: Incremental, transactional updates for PostGIS
-- **PostGISManager**: Database querying and analysis tools
-- **BaseGraph**: Coarse navigation grid (0.3 NM resolution) for large-scale routing
-- **FineGraph**: Progressive refinement (0.02-0.3 NM) for detailed coastal routes
-- **H3Graph**: Hexagonal grids with multi-resolution support for flexible analysis
-
-### Utils Layer (`src/nautical_graph_toolkit/utils/`)
-
-Support utilities and database connectors:
-
-- **S57Utils**: S-57 attribute/object class lookups and property conversion
-- **NoaaDatabase**: Live NOAA ENC data scraping with Pydantic validation
-- **DatabaseConnector**: Base class for database operations
-- **PostGISConnector**: PostGIS-specific connection handler
-- **FileDBConnector**: GeoPackage/SpatiaLite connection handler
-
-### Data Layer (`src/nautical_graph_toolkit/data/`)
-
-S-57 reference data and configuration:
-
-- CSV files for S-57 attributes and object classes
-- graph_config.yml: Graph layer definitions
-- custom_ports.csv: User-defined port data
+- **`scripts/`** (9 mapped file(s)): `compare_graphs.py` (class CheckResult, class GpkgGraphSource, get_columns(), load_all()), `compare_weights.py` (load_config(), parse_args(), class GpkgEdgeSource, get_columns()), `graph_alignment_test.py` (class PipelineSpec, class GenerationResult, class WeightComparisonResult, print_summary()), `import_s57.py` (setup_logging(), validate_environment(), validate_input_paths(), validate_output_paths()), `maritime_graph_geopackage_workflow.py` (class YamlCompat, safe_load(), class WorkflowLogger, get_logger()), `maritime_graph_postgis_workflow.py` (class YamlCompat, safe_load(), class WorkflowLogger, get_logger())
+- **`src/nautical_graph_toolkit/`** (17 mapped file(s)): `graph.py` (class GraphConfigManager, get_value(), set_value(), add_to_list()), `pathfinding_lite.py` (class Astar, find_nearest_node(), compute_route(), class AstarImproved), `s57_data.py` (class S57Base, find_s57_files(), convert_by_enc(), class S57AdvancedConfig), `weight_calculator.py` (class WeightCalculator, validate_vessel_params(), validate_env_conditions(), encode_depth_bands()), `weight_optimization.py` (class GraphWeightOptimizer, validate_against_weights(), export_for_pytorch(), encode_vessel_params()), `weights.py` (class BaseWeights, load_config(), calculator(), get_feature_layers_from_classifier())
+- **`tests/`** (1 mapped file(s)): `conftest.py` (project_root(), test_data_dir(), test_output_dir())
+- **`tests/core/`** (6 mapped file(s)): `test_buffer_zone_classify.py` (land_square(), edges_gdf(), class TestBuildBufferZonesGdf, test_zone_assignment()), `test_convert_to_directed.py` (base_graph(), sample_edges(), class TestConvertToDirectedGdf, test_gdf_doubles_edges()), `test_fillet_smoothing.py` (class DummyManager, save_route(), load_route(), class TestResolveFilletRadius), `test_graph_config_manager.py` (config_path(), config_manager(), test_config_manager_loads_valid_config(), test_config_manager_raises_on_missing_file()), `test_string_pulling.py` (class DummyManager, save_route(), load_route(), class TestBuildObstacleSpace), `test_weights.py` (mock_factory(), weights_instance(), sample_edges_gdf(), class TestBaseWeightsInit)
+- **`tests/core__real_data/`** (11 mapped file(s)): `conftest.py` (gpkg_source_path(), gpkg_directed_path(), postgis_db_params(), postgis_schema()), `deep_test_s57_workflow.py` (class TestConfig, class ComparisonResult, class S57DeepTester, run_comprehensive_test()), `real_test_s57_converter.py` (setup(), test_1_initialization_errors(), test_2_file_and_layer_discovery(), test_3_convert_by_enc()), `test_bearing_cross_backend.py` (extract_edge_coordinates(), calculate_bearing_gdf(), calculate_bearing_sql(), calculate_bearing_postgis()), `test_buffer_geometry_utils.py` (postgis_engine(), table_accumulator(), fmt(), compare_graph_to_geometry()), `test_buffer_land_geometry_utils.py` (compare_land_to_graph(), assert_backends_agree(), postgis_engine(), table_accumulator())
+- **`tests/utils/`** (4 mapped file(s)): `test_bearing.py` (class TestBearingScalar, test_due_north(), test_due_east(), test_due_south()), `test_buffer_zones.py` (class TestBuildRingZones, land_square(), test_default_distances_returns_three_rings(), test_rings_are_non_empty()), `test_s57_classifier.py` (classifier(), class TestNavClassEnum, test_navclass_enum_values(), test_navclass_enum_names()), `test_s57_utils.py` (s57_utils(), test_get_attributes_df(), test_get_objects_df(), test_get_properties_df())
 
 ## Key Dependencies & Versions
 
-### Critical Pinned Dependencies
+### Critical Pinned Constraints
 
-- **GDAL==3.10.3** (EXACT version pinned - breaking changes in other versions)
-- **sqlite** (from Conda - provides RTREE support for GeoPackage spatial indexing)
-- **Python 3.11+** required (3.12 supported)
+- `annotated-types==0.7.0` (pinned constraint)
+- `anyio==4.12.0` (pinned constraint)
+- `argon2-cffi==25.1.0` (pinned constraint)
+- `argon2-cffi-bindings==25.1.0` (pinned constraint)
+- `arrow==1.4.0` (pinned constraint)
+- `asttokens==3.0.0` (pinned constraint)
+- `async-lru==2.0.5` (pinned constraint)
+- `attrs==25.4.0` (pinned constraint)
+- `babel==2.17.0` (pinned constraint)
+- `backrefs==6.1` (pinned constraint)
 
-### Core Dependencies
+### Core Stack Dependencies
 
-- **Geospatial**: GeoPandas (1.1+), Shapely (2.0+), Fiona (1.10+), GeoAlchemy2 (0.18+)
-- **Data Processing**: Pandas (2.3+), ruamel.yaml (0.18+)
-- **Routing & Graphs**: NetworkX (3.5+), H3 (4.3+)
-- **Database**: SQLAlchemy (2.0+), psycopg2-binary (2.9+)
-- **Data Validation**: Pydantic (2.11+)
-- **Visualization**: Plotly (6.3+), Jupyter (1.1+), IPykernel (6.30+)
-- **Web Scraping**: BeautifulSoup4 (4.13+), requests (2.32+)
-- **Utilities**: python-dotenv (1.1+), nbformat (5.10+)
+- `gdal>=3.10,<3.11`
+- `libgdal>=3.10,<3.11`
+- `geopandas>=1.1`
+- `pandas>=2.3`
+- `fiona>=1.10`
+- `shapely>=2.0`
+- `pyproj>=3.0`
+- `numpy>=2.0`
+- `beautifulsoup4>=4.13.4`
+- `geoalchemy2>=0.18.0`
+- `h3>=4.3.1`
+- `jupyter>=1.1.1`
 
-Full dependency list in `/home/vikont/PythonProject/Nautical-Graph-Toolkit/pyproject.toml.bak`
+## Data Locations & Repository Layout
 
-## S-57 Conversion Modes
-
-The system supports two primary conversion strategies:
-
-### by_enc Mode
-
-- Each S-57 file becomes a separate output (file or database schema)
-- Maintains clear separation between ENCs
-- Best for: Individual chart analysis, selective processing
-- Output structure: Separate GeoPackage per ENC, or separate PostGIS schema per ENC
-
-### by_layer Mode
-
-- All S-57 files are merged with features grouped by layer type
-- Each feature stamped with source ENC name (`dsid_dsnm` field)
-- Enables cross-chart queries and unified analysis
-- Best for: Regional analysis, multi-chart routing, comprehensive databases
-- Output structure: Single GeoPackage with all layers, or single PostGIS schema with merged layers
-
-See `.claude/skills/s57-import/SKILL.md` for detailed S-57 conversion patterns and use cases.
-
-## S-57 Domain Knowledge
-
-### S-57 Terminology
-
-- **ENC**: Electronic Navigational Chart (IHO S-57 format)
-- **.000 file**: S-57 base file (primary chart data) - scan for these when searching for ENCs
-- **.001, .002 files**: S-57 update files (patches to base file) - automatically applied when UPDATES=APPLY
-- **dsid_dsnm**: ENC dataset name field (used for source attribution in by_layer mode)
-- **SOUNDG**: Sounding feature (depth measurement points)
-- **Object class**: Feature type in S-57 (e.g., LIGHTS, BUOYSP, DEPARE, WRECKS)
-- **Attribute**: Feature property (e.g., VALNMR for value of nominal range)
-
-### Maritime Conventions
-
-- **Distances**: Nautical miles (NM), not kilometers (1 NM = 1.852 km)
-- **Depths**: Meters below chart datum (not sea level)
-- **Coordinates**: WGS84 lat/lon (EPSG:4326) unless specified otherwise
-- **Draft**: Vessel depth below waterline (critical for routing through channels)
-- **Clearance**: Height above high water (for bridges, overhead obstacles)
-- **Chart Datum**: Reference surface for depth measurements (varies by region)
-
-**Agent communication guidelines for domain terminology**: See `/dev/rules/AGENTS.md`
-
-## Critical Configuration
-
-### GDAL S-57 Driver Settings
-
-The module automatically configures GDAL S-57 options:
-
-- `RETURN_PRIMITIVES=OFF` - Returns aggregated features, not low-level primitives
-- `SPLIT_MULTIPOINT=ON` - Splits multi-point features for better analysis
-- `ADD_SOUNDG_DEPTH=ON` - Adds depth values to sounding features
-- `UPDATES=APPLY` - Automatically applies S-57 update files (.001, .002, etc.)
-- `LNAM_REFS=ON` - Enables long name references for feature relationships
-- `RETURN_LINKAGES=ON` - Returns feature linkages
-- `RECODE_BY_DSSI=ON` - Recodes by dataset structure information
-
-See `.claude/skills/gdal-s57-setup/SKILL.md` for detailed configuration guidance.
-
-### SQLite and Spatial Indexes
-
-The code uses Conda's `sqlite` package which provides SQLite with rtree (spatial index) support:
-
-- **Why rtree is needed**: GeoPackage files use r-tree virtual tables for spatial indexing. Graph enrichment operations (`enrich_edges_with_features_gpkg_v3()`) query these indexes for high performance.
-- **Implementation**: Python's built-in `sqlite3` module uses the Conda SQLite library when the Conda environment is activated. The code at lines 48-53 of `src/nautical_graph_toolkit/core/graph.py` attempts to import `pysqlite3` for compatibility, but falls back to built-in `sqlite3`.
-- **Platform compatibility**: Conda's `sqlite` package works on all tested platforms (Linux AMD64, macOS ARM M1/M4, Windows 11). macOS Intel is expected to work but not tested.
-- **Installation**: `sqlite` is automatically installed via Conda environment setup (`environment.yml`).
-
-**Note:** The code still includes a `try/except ImportError` block for `pysqlite3` for backward compatibility, but Conda's `sqlite` package is the recommended solution for cross-platform RTREE support.
-
-## Database Backend Patterns
-
-### PostGIS (Recommended for Production)
-
-- **Best for**: 1000+ ENCs, server-based deployments, production systems
-- **Performance**: 2.0-2.4× faster than GeoPackage across all graph modes
-- **Features**:
-  - Automatic schema management
-  - Transactional updates with S57Updater
-  - Optimized spatial indexing (R-Tree)
-  - Concurrent access support
-- **Setup**: Requires PostgreSQL 16+ with PostGIS extension
-- **Connection**: Environment variables (POSTGRES_HOST, POSTGRES_PORT, POSTGRES_USER, etc.)
-
-### GeoPackage (Portable/Offline)
-
-- **Best for**: 100-1000 ENCs, portable applications, offline usage, single-user scenarios
-- **Performance**: Adequate for moderate graphs (<500K nodes), slower for large datasets
-- **Features**:
-  - Single-file format (easy to share/transfer)
-  - No server required
-  - R-Tree spatial indexing
-  - SQLite-based (lightweight)
-- **Limitation**: Weighting step 2.0-4.2× slower than PostGIS
-
-### SpatiaLite (Lightweight Testing)
-
-- **Best for**: <100 ENCs, testing, prototyping
-- **Performance**: Limited spatial index performance
-- **Features**: SQLite extension with spatial support
-- **Limitation**: Not recommended for production or large datasets
-
-See `.claude/skills/backend-optimization/SKILL.md` for detailed performance benchmarks.
-
-## Data Locations
-
-- **S-57 reference data**: `src/nautical_graph_toolkit/data/*.csv`
-  - s57_attributes.csv
-  - s57_objects.csv
-  - Loaded automatically by S57Utils
-- **Test data**: `data/ENC_ROOT/` (real S-57 files for integration tests)
-- **Test outputs**: `tests/core__real_data/test_output/`
-- **Jupyter notebooks**: `docs/notebooks/` (12 interactive examples)
-- **Example datasets**: See data/DATA_GUIDE.md for pre-generated graphs and databases
+- **Source Directories**: `src/`
+- **Living Specifications & Active Story Sandboxes**: `scrumban-docs/specs/capabilities/`, `scrumban-docs/specs/changes/`, `scrumban-docs/specs/archive/`
+- **PRDs, Story Maps & Backlogs, Sprint Records**: `scrumban-docs/prd/`, `scrumban-docs/backlog/`, `scrumban-docs/sprints/<sprint-id>/`
+- **AST Structural Map**: `.memsearch/memory/REPO_MAP.md`
+- **Canonical Memory & Project State**: `MEMORY.md`, `.memsearch/PROJECT.md`, `.memsearch/USER.md`
+- **Test Directories**: `tests/`, `tests/core/`, `tests/core__real_data/`, `tests/utils/`
 
 ## Testing Structure
 
-- **tests/core/**: Unit tests with mocked GDAL dependencies
-  - Fast execution (<1 minute)
-  - No real S-57 files required
-  - Mock fixtures for GDAL operations
-
-- **tests/core__real_data/**: Integration tests requiring actual S-57 files
-  - Requires real data in `data/ENC_ROOT/`
-  - Full pipeline validation
-  - Slower execution (5-15 minutes)
-
-**Test execution commands and workflows**: See `/dev/rules/AGENTS.md` section "Testing Workflows"
-
-## File Patterns
-
-- **S-57 base files**: `*.000` (scanned recursively in input directories)
-- **S-57 update files**: `*.001`, `*.002`, etc. (automatically applied when UPDATES=APPLY)
-- **Output formats**:
-  - `.gpkg` (GeoPackage)
-  - `.sqlite` (SpatiaLite)
-  - PostGIS schemas (named after ENC or "merged")
-- **Route outputs**: `.geojson` (GeoJSON format for visualization)
-- **Test outputs**: `tests/core__real_data/test_output/*.gpkg`
-- **Jupyter notebooks**: `docs/notebooks/*.ipynb`
-
-## Performance Characteristics
-
-Based on comprehensive benchmarks (SF Bay to LA, 47 S-57 ENCs, ~400km coastal route):
-
-### Total Processing Time by Backend & Mode
-
-| Backend | Graph Mode | Nodes | Total Time | Best For |
-|---------|-----------|-------|------------|----------|
-| PostGIS | FINE 0.2nm | 46K | 7.3 min | Quick prototyping |
-| PostGIS | FINE 0.1nm ⭐ | 184K | 21.3 min | Production (RECOMMENDED) |
-| PostGIS | H3 Hexagonal | 894K | 106.6 min | Research/multi-resolution |
-| GeoPackage | FINE 0.2nm | 43K | 14.4 min | Portable/offline |
-| GeoPackage | FINE 0.1nm | 173K | 52.0 min | Offline detailed routing |
-
-### Key Performance Insights
-
-- **PostGIS is 2.0-2.4× faster** than GeoPackage overall
-- **Weighting bottleneck**: Accounts for 37-89% of total execution time
-- **PostGIS weighting advantage**: 2.0-4.2× faster (database-side spatial operations)
-- **FINE 0.1nm mode**: Production sweet spot (optimal detail/speed balance)
-
-See README.md for complete performance breakdown with SVG charts.
-
-## Common Workflows
-
-### Environment Setup
-
-```bash
-# Install with Conda + uv (recommended for development)
-mamba env update -f environment.yml --prune
-uv pip compile requirements.in -o requirements.txt
-uv pip install --no-deps -r requirements.txt
-
-# Or install with pip
-pip install -e .
-
-# Verify GDAL installation
-python -c "from osgeo import gdal; print(f'GDAL {gdal.__version__}')"
-```
-
-### PostGIS Setup
-
-```bash
-# Create database
-createdb maritime_db
-psql maritime_db -c "CREATE EXTENSION IF NOT EXISTS postgis;"
-
-# Configure environment variables
-export POSTGRES_HOST=localhost
-export POSTGRES_PORT=5432
-export POSTGRES_USER=your_user
-export POSTGRES_PASSWORD=your_password
-export POSTGRES_DB=maritime_db
-```
-
-### S-57 Conversion Example
-
-```python
-from nautical_graph_toolkit.core import S57Advanced
-
-converter = S57Advanced(
-    input_path="/path/to/enc_files",
-    output_dest="maritime.gpkg",
-    output_format="gpkg"
-)
-converter.convert_to_layers()
-```
-
-### Graph Generation Example
-
-```python
-from nautical_graph_toolkit.core import FineGraph
-
-graph = FineGraph(
-    backend="postgis",
-    db_config={
-        "host": "localhost",
-        "user": "maritime",
-        "password": "secure_pass",
-        "dbname": "maritime_prod"
-    },
-    resolution="fine"  # 0.02-0.3 NM
-)
-graph.build()  # Builds all routing layers
-```
+- **Fast Unit Tests**: `pytest` (fast execution, isolated unit verification)
+- **Integration / Full Verification Suite**: `pytest -v` (end-to-end validation)
 
 ## Cross-References
 
-- **Agent Guidelines**: `/dev/rules/AGENTS.md` (behavioral rules, operational procedures)
+- **Agent Operational Rules**: `/dev/rules/AGENTS.md`
 - **Code Standards**: `/dev/rules/CODE_STANDARDS.md`
 - **Development Workflow**: `/dev/rules/WORKFLOW.md`
-- **Skills**: `.claude/skills/` (11 specialized skills for GDAL, PostGIS, S-57, routing, testing)
-- **Task Management**: `/dev/tasks/TASK_INDEX.md`
-- **Dev Hub**: `/dev/README_DEV.md` (complete development documentation)
+- **Spec-Driven Scrumban Context**: `/scrumban-docs/specs/project-context.md`
+- **Durable Memory**: `/MEMORY.md` and `/.memsearch/PROJECT.md`

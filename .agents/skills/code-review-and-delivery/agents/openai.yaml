@@ -1,0 +1,6 @@
+interface:
+  display_name: "Code Review & Delivery"
+  short_description: "5-axis code reviews, P0-P3 severity triage, git worktrees, and PR hygiene"
+  default_prompt: "Use $code-review-and-delivery to perform a 5-axis code review on this diff and verify all pre-merge quality gates."
+policy:
+  allow_implicit_invocation: true

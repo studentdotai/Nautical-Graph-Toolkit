@@ -679,7 +679,7 @@ Choose your mode based on needs:
 
 ## Cross-References
 
-- **Project Knowledge**: `/dev/rules/CLAUDE.md` - S-57 Conversion overview
-- **Development Workflow**: `/dev/rules/WORKFLOW.md` - Complete workflows
-- **Code Standards**: `/dev/rules/CODE_STANDARDS.md` - Quality guidelines
+- **Project Knowledge**: `/dev/rules-local/CLAUDE.md` - S-57 Conversion overview
+- **Development Workflow**: `/dev/rules-local/WORKFLOW.md` - Complete workflows
+- **Code Standards**: `/dev/rules-local/CODE_STANDARDS.md` - Quality guidelines
 - **Scripts**: `scripts/import_s57.py` - CLI tool source code

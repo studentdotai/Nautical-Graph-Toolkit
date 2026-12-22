@@ -1,0 +1,24 @@
+VERDICT: CHANGES
+CODE_FINGERPRINT: e2034c05696561cd
+
+## Summary
+- **Main goal met**: I found no way for a normal pytest command to run an integration test or write to PostGIS without `-m integration`. Plain `pytest`, a named folder, `-m "not slow"` and `-m ""` all select 0 integration tests.
+- **Guard is complete for PostGIS writes**: the five old files are skipped before setup. I read the SQL in the three files that still run (`test_buffer_methods.py`, `test_buffer_geometry_utils.py`, `test_bearing_cross_backend.py`); it only reads from PostGIS.
+- **Evidence reproduced**: 461 unit tests pass with `-n auto` in about 14 s, and also without networking (`unshare -rn`). With empty `DB_*` settings, all 126 integration tests skip, 62 of them through the guard. No pin changed. Without `pytest-cov`, pytest stops with `unrecognized arguments`.
+- **Three small gaps need a fix**: the schema name check accepts a trailing newline, one script is collected and fails instead of skipping, and one ported test no longer checks a default value. None of them is a route to writing to the maintainer's database.
+
+## Findings
+1. tests/_pg_safety.py:56 [blocking] `validate_test_schema("ports_test\n")` returns the name instead of raising, because `$` in `_NAME_RE` also matches before a final newline. The name does not end in `_test`, so "Tests drop only their own schemas", Q2, requires a refusal before any SQL runs. Practical impact is low: the name is quoted, and cleanup also needs the tag. Fix: use `_NAME_RE.fullmatch(name or "")` and add the trailing newline case to `test_rejects_malformed_names`.
+2. tests/core_integ/conftest.py:36 [blocking] `real_test_s57_converter.py` is not covered by the guard, and pytest does collect it when it is named: `pytest -m integration --collect-only tests/core_integ/real_test_s57_converter.py` finds 4 tests. This contradicts design.md ("Pytest does not collect them") and tests/TESTS_GUIDE.md:51. This card also edited `.claude/skills/integration-tests/SKILL.md` (lines 133, 226, 307) to recommend that command. From reading the code (not run), the tests have no skip for missing data: `data/ENC_ROOT` does not exist here, so `S57Base` raises `Input path not found` and tests fail. "Integration tests skip safely", Q2, requires a skip with a reason. They write only GeoPackage files under `./test_output`, not PostGIS. Fix: skip this file in the conftest with its own reason (it is a manual script), add a test that names the file, and correct design.md, TESTS_GUIDE.md and SKILL.md. `collect_ignore` is not enough: in a scratch check, pytest 8.4.1 still collected an ignored file that was named explicitly.
+3. tests/utils/test_buffer_zones.py:219 [blocking] The old `test_simplify_appears_in_sql` called `build_ring_zones_postgis("land_grid", "grid")` and checked that the default tolerance `0.0001` appears in the SQL. The new version always passes the tolerance, and no other unit test checks the default, so changing or disabling it would go unnoticed. The backlog planned to replace this test, but design.md says "No coverage lost". Fix: keep the new test and add one for the default call that checks `ST_SimplifyPreserveTopology` and `0.0001`.
+
+## Notes
+Non-blocking.
+
+- **Scenarios without an automated test**: no networking, the 45-second limit, and the missing plugins. I confirmed all three by hand. The missing-plugin case is easy to automate with `-p no:pytest_cov`. `test_integration_tests_are_found_when_requested` checks that tests are found, but not that there are 126.
+- **`-m` check is a text search**: `-m "not (integration and slow)"` selects 110 integration tests. The spec covers only options that do not contain `integration`, and the guard still applies.
+- **`require_tag=False`** in `drop_test_schema` can drop an untagged `_test` schema. Nothing in this repository uses it outside its unit tests, but it conflicts with "never dropped" in the spec. STORY-108 should settle this before it uses the option, as the Reference Tree does.
+- **Commands that select nothing or fail**: docstrings in the `tests/core_integ` modules still show commands without `-m integration`. The `pytest.ini` comment names `tests/utils_integ`, which does not exist. `tests/core/conftest.py` mentions a missing `weights/conftest.py`.
+- **`deep_test_s57_workflow.py`**: pytest collects no tests from it, but naming it imports the module, which creates an empty `deep_test_results.log` in the current folder.
+- **Audit side effect**: my `--collect-only` runs imported both script files. No test or workflow ran, but this created that empty log in the repository root. It is no longer there; it was already gone when I went to remove it.
+- **Not checked**: the "shown failing first" claims, the individual random seeds, the list of packages installed in `nautical`, and anything that needs a live PostGIS.

@@ -46,6 +46,14 @@ from .weight_optimization import GraphWeightOptimizer, FineTuning  # noqa: F401 
 logger = logging.getLogger(__name__)
 
 
+def _changed_rows(cursor: sqlite3.Cursor) -> int:
+    """Return how many rows the last statement changed.
+
+    ``cursor.rowcount`` is -1 for an ``UPDATE`` that starts with ``WITH``.
+    """
+    return cursor.execute("SELECT changes()").fetchone()[0]
+
+
 class BaseWeights(ABC):
     """
     Abstract base class for weight management in maritime navigation graphs.
@@ -1036,6 +1044,32 @@ class BaseWeights(ABC):
     # Core GDF enrichment (extracted from enrich_edges_with_features)
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _is_text_column(column: pd.Series) -> bool:
+        """True for the types pandas uses for text: ``object`` (pandas 2), ``str`` (pandas 3), ``string``."""
+        return pd.api.types.is_object_dtype(column) or pd.api.types.is_string_dtype(column)
+
+    @staticmethod
+    def _text_to_numbers(column: pd.Series) -> pd.Series:
+        """Convert text to float. Text that is not a number becomes missing."""
+        return pd.to_numeric(column, errors='coerce').astype(float)
+
+    def _convert_numeric_attributes(
+        self, features_gdf: gpd.GeoDataFrame, attributes: List[str], config: Dict
+    ) -> gpd.GeoDataFrame:
+        """Convert numeric attributes stored as text, before they are compared.
+
+        Text is compared alphabetically, so "10" would be smaller than "9". The table is
+        copied only if something has to be converted.
+        """
+        if config.get('dtype') not in (float, int):
+            return features_gdf
+        text_attributes = [a for a in attributes if self._is_text_column(features_gdf[a])]
+        if not text_attributes:
+            return features_gdf
+        return features_gdf.assign(
+            **{a: self._text_to_numbers(features_gdf[a]) for a in text_attributes})
+
     def _enrich_edges_core_gdf(
         self,
         edges_gdf: gpd.GeoDataFrame,
@@ -1081,10 +1115,10 @@ class BaseWeights(ABC):
             target_column = config['column']
             if target_column not in edges_gdf.columns:
                 edges_gdf[target_column] = np.nan  # Always NaN for numeric columns (float and int)
-            elif config.get('dtype') in (float, int) and edges_gdf[target_column].dtype == object:
-                # Re-cast object columns read back from GPKG as TEXT (e.g. ft_hor_clearance
+            elif config.get('dtype') in (float, int) and self._is_text_column(edges_gdf[target_column]):
+                # Re-cast text columns read back from GPKG as TEXT (e.g. ft_hor_clearance
                 # when horclr is stored as string in the ENC source).
-                edges_gdf[target_column] = pd.to_numeric(edges_gdf[target_column], errors='coerce')
+                edges_gdf[target_column] = self._text_to_numbers(edges_gdf[target_column])
 
         # Pre-initialize *_sources columns for tracked features when include_sources=True.
         # Mirrors PostGIS (lines ~2386-2401) and SQL (lines ~3371-3377) behaviour:
@@ -1164,6 +1198,8 @@ class BaseWeights(ABC):
                 logger.warning(f"None of attributes {s57_attributes} found in layer '{layer_name}', skipping")
                 continue
 
+            features_gdf = self._convert_numeric_attributes(features_gdf, available_attrs, config)
+
             # Composite attribute for multi-attr columns
             if len(available_attrs) > 1:
                 features_gdf['_composite_attr'] = features_gdf[available_attrs].min(axis=1)
@@ -1213,12 +1249,12 @@ class BaseWeights(ABC):
 
         # Defensive: ensure numeric dtypes for float/int feature columns.
         # Handles edge cases where source TEXT values or GeoPackage round-trips leave
-        # numeric columns as object dtype (e.g. ft_hor_clearance when horclr is TEXT in ENC).
+        # numeric columns as text (e.g. ft_hor_clearance when horclr is TEXT in ENC).
         for _lname, _cfg in feature_layers_config.items():
             _col = _cfg['column']
             if _cfg.get('dtype') in (float, int) and _col in edges_gdf.columns:
-                if edges_gdf[_col].dtype == object:
-                    edges_gdf[_col] = pd.to_numeric(edges_gdf[_col], errors='coerce')
+                if self._is_text_column(edges_gdf[_col]):
+                    edges_gdf[_col] = self._text_to_numbers(edges_gdf[_col])
 
         # Keep 'id' as the index name in the output
 
@@ -1267,6 +1303,8 @@ class BaseWeights(ABC):
             available_attrs = [a for a in s57_attributes if a in feat_gdf.columns]
             if not available_attrs:
                 continue
+
+            feat_gdf = self._convert_numeric_attributes(feat_gdf, available_attrs, config)
 
             # Compute depth value per feature row
             if len(available_attrs) > 1:
@@ -4569,7 +4607,7 @@ class BaseWeights(ABC):
         geom_col = 'geom' if 'geom' in columns else 'geometry'
         if geom_col not in columns:
             conn.close()
-            raise OperationalError("No geometry column ('geom' or 'geometry') found in the edges table.")
+            raise sqlite3.OperationalError("No geometry column ('geom' or 'geometry') found in the edges table.")
         logger.info(f"Using geometry column: '{geom_col}'")
 
         try:
@@ -5900,7 +5938,7 @@ class Weights(BaseWeights):
     """Production weight manager: aggregated three-tier weights for maritime routing.
 
     Workflow: Enrich → Static → Directional (optional) → Dynamic → Pathfind.
-    See docs/user-guides/weights-workflow-example.md for full documentation.
+    See documentation/user-guides/weights-workflow-example.md for full documentation.
     """
 
     def __init__(self, data_factory: ENCDataFactory, classifier_csv_path: Optional[str] = None,
@@ -6735,9 +6773,9 @@ class Weights(BaseWeights):
                             t_q = time.perf_counter()
                             cursor_graph.execute(update_sql)
                             conn_graph.commit()
-                            layer_stats['blocking'] = cursor_graph.rowcount
+                            layer_stats['blocking'] = _changed_rows(cursor_graph)
                             mode_label = 'fine' if _fine_available else 'fast'
-                            logger.info(f"    {layer_name} DANGEROUS dwithin ({mode_label}): {cursor_graph.rowcount} rows, {time.perf_counter()-t_q:.1f}s")
+                            logger.info(f"    {layer_name} DANGEROUS dwithin ({mode_label}): {layer_stats['blocking']} rows, {time.perf_counter()-t_q:.1f}s")
                         except sqlite3.Error as e:
                             logger.error(f"Failed to apply weights for '{layer_name}': {type(e).__name__}: {e}")
                             logger.debug(f"SQL that failed:\n{update_sql}")
@@ -6766,8 +6804,8 @@ class Weights(BaseWeights):
                             t_q = time.perf_counter()
                             cursor_graph.execute(update_sql)
                             conn_graph.commit()
-                            layer_stats['blocking'] = cursor_graph.rowcount
-                            logger.info(f"    {layer_name} DANGEROUS intersects: {cursor_graph.rowcount} rows, {time.perf_counter()-t_q:.1f}s")
+                            layer_stats['blocking'] = _changed_rows(cursor_graph)
+                            logger.info(f"    {layer_name} DANGEROUS intersects: {layer_stats['blocking']} rows, {time.perf_counter()-t_q:.1f}s")
                         except sqlite3.Error as e:
                             logger.error(f"Failed to apply weights for '{layer_name}': {type(e).__name__}: {e}")
                             logger.debug(f"SQL that failed:\n{update_sql}")
@@ -6816,9 +6854,9 @@ class Weights(BaseWeights):
                             t_q = time.perf_counter()
                             cursor_graph.execute(update_sql)
                             conn_graph.commit()
-                            layer_stats['penalty'] = cursor_graph.rowcount
+                            layer_stats['penalty'] = _changed_rows(cursor_graph)
                             mode_label = 'fine' if _fine_available else 'fast'
-                            logger.info(f"    {layer_name} CAUTION ({mode_label}): {cursor_graph.rowcount} rows, {time.perf_counter()-t_q:.1f}s")
+                            logger.info(f"    {layer_name} CAUTION ({mode_label}): {layer_stats['penalty']} rows, {time.perf_counter()-t_q:.1f}s")
                         except sqlite3.Error as e:
                             logger.error(f"Failed to apply weights for '{layer_name}': {type(e).__name__}: {e}")
                             logger.debug(f"SQL that failed:\n{update_sql}")
@@ -6847,8 +6885,8 @@ class Weights(BaseWeights):
                             t_q = time.perf_counter()
                             cursor_graph.execute(update_sql)
                             conn_graph.commit()
-                            layer_stats['penalty'] = cursor_graph.rowcount
-                            logger.info(f"    {layer_name} CAUTION intersects: {cursor_graph.rowcount} rows, {time.perf_counter()-t_q:.1f}s")
+                            layer_stats['penalty'] = _changed_rows(cursor_graph)
+                            logger.info(f"    {layer_name} CAUTION intersects: {layer_stats['penalty']} rows, {time.perf_counter()-t_q:.1f}s")
                         except sqlite3.Error as e:
                             logger.error(f"Failed to apply weights for '{layer_name}': {type(e).__name__}: {e}")
                             logger.debug(f"SQL that failed:\n{update_sql}")
@@ -6877,8 +6915,8 @@ class Weights(BaseWeights):
                         t_q = time.perf_counter()
                         cursor_graph.execute(bonus_sql)
                         conn_graph.commit()
-                        layer_stats['bonus'] = cursor_graph.rowcount
-                        logger.info(f"    {layer_name} SAFE bonus_sql: {cursor_graph.rowcount} rows, {time.perf_counter()-t_q:.1f}s")
+                        layer_stats['bonus'] = _changed_rows(cursor_graph)
+                        logger.info(f"    {layer_name} SAFE bonus_sql: {layer_stats['bonus']} rows, {time.perf_counter()-t_q:.1f}s")
                     except sqlite3.Error as e:
                         logger.error(f"Failed to apply weights for '{layer_name}': {type(e).__name__}: {e}")
                         logger.debug(f"SQL that failed:\n{bonus_sql}")

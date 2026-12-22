@@ -412,6 +412,6 @@ psql maritime_db_restored < maritime_db_backup.sql
 
 ## Cross-References
 
-- **Project Knowledge**: `/dev/rules/CLAUDE.md` (Database Backend Patterns section)
-- **Development Workflow**: `/dev/rules/WORKFLOW.md` (PostGIS Setup section)
-- **Code Standards**: `/dev/rules/CODE_STANDARDS.md` (Environment Variables section)
+- **Project Knowledge**: `/dev/rules-local/CLAUDE.md` (Database Backend Patterns section)
+- **Development Workflow**: `/dev/rules-local/WORKFLOW.md` (PostGIS Setup section)
+- **Code Standards**: `/dev/rules-local/CODE_STANDARDS.md` (Environment Variables section)

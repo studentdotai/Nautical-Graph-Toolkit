@@ -294,6 +294,6 @@ mock.side_effect = cycle([default_value])
 
 ## Cross-References
 
-- **Code Standards**: `/dev/rules/CODE_STANDARDS.md` (Testing Standards section)
-- **Development Workflow**: `/dev/rules/WORKFLOW.md` (Testing Workflow section)
-- **Project Knowledge**: `/dev/rules/CLAUDE.md` (Testing Structure section)
+- **Code Standards**: `/dev/rules-local/CODE_STANDARDS.md` (Testing Standards section)
+- **Development Workflow**: `/dev/rules-local/WORKFLOW.md` (Testing Workflow section)
+- **Project Knowledge**: `/dev/rules-local/CLAUDE.md` (Testing Structure section)

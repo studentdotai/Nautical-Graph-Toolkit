@@ -4,7 +4,8 @@ site_description: Maritime S-57 ENC to GIS conversion, intelligent routing netwo
 site_author: Vector Nautical
 repo_url: https://github.com/studentdotai/Nautical-Graph-Toolkit
 repo_name: studentdotai/Nautical-Graph-Toolkit
-edit_uri: edit/main/docs/
+edit_uri: edit/main/documentation/
+docs_dir: documentation
 
 theme:
   name: material
@@ -172,7 +173,7 @@ extra:
   gdal_version: "3.10.3"
   pg_version: "16"
   postgis_version: "3.5"
-  project_version: "0.1.5"
+  project_version: "0.1.6"
   last_updated: "2026-05-19"
 
 # Extra CSS

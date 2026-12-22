@@ -32,7 +32,6 @@ def s57_utils():
     return S57Utils()
 
 
-@pytest.mark.unit
 def test_get_attributes_df(s57_utils):
     """Test that get_attributes_df returns a valid DataFrame."""
     df = s57_utils.get_attributes_df()
@@ -42,7 +41,6 @@ def test_get_attributes_df(s57_utils):
     assert 'attributetype' in df.columns
 
 
-@pytest.mark.unit
 def test_get_objects_df(s57_utils):
     """Test that get_objects_df returns a valid DataFrame."""
     df = s57_utils.get_objects_df()
@@ -51,7 +49,6 @@ def test_get_objects_df(s57_utils):
     assert 'objectclass' in df.columns
 
 
-@pytest.mark.unit
 def test_get_properties_df(s57_utils):
     """Test that get_properties_df returns a valid DataFrame."""
     df = s57_utils.get_properties_df()
@@ -62,22 +59,31 @@ def test_get_properties_df(s57_utils):
     assert 'ID' in df.columns
 
 
-@pytest.mark.unit
-def test_attributes_df_not_empty(s57_utils):
-    """Test that attributes DataFrame has content."""
+# Reference values below are fixed by the IHO S-57 Edition 3.1 object/attribute catalogue.
+
+def test_attributes_df_content(s57_utils):
+    """Attribute catalogue (indexed by acronym): AGENCY is code 1, "Agency responsible for production"."""
     df = s57_utils.get_attributes_df()
-    assert len(df) > 0
+    assert df.index.is_unique
+    row = df.loc["agency"]
+    assert row["code"] == 1
+    assert row["attribute"] == "Agency responsible for production"
+    assert row["attributetype"] == "A"
 
 
-@pytest.mark.unit
-def test_objects_df_not_empty(s57_utils):
-    """Test that objects DataFrame has content."""
+def test_objects_df_content(s57_utils):
+    """Object catalogue (indexed by acronym): ADMARE is code 1, "Administration area (Named)"."""
     df = s57_utils.get_objects_df()
-    assert len(df) > 0
+    assert df.index.is_unique
+    row = df.loc["admare"]
+    assert row["code"] == 1
+    assert row["objectclass"] == "Administration area (Named)"
+    assert "Area" in row["primitives"]
 
 
-@pytest.mark.unit
-def test_properties_df_not_empty(s57_utils):
-    """Test that properties DataFrame has content."""
+def test_properties_df_content(s57_utils):
+    """Enumerated values: BCNSHP (beacon shape) value 1 is "stake, pole, perch, post"."""
     df = s57_utils.get_properties_df()
-    assert len(df) > 0
+    bcnshp = df.loc[df["Acronym"] == "BCNSHP"].set_index("ID")["Meaning"]
+    assert bcnshp[1.0] == "stake, pole, perch, post"
+    assert not df.duplicated(subset=["Acronym", "ID"]).any(), "(Acronym, ID) must be unique"
